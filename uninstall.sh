@@ -12,10 +12,10 @@
 # The old `nhac` / `go-nhac` commands are also removed if they still exist.
 set -e
 
-BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
-if [ -z "$PREFIX" ] && [ -d "$HOME/.local/bin" ]; then
-  BIN_DIR="$HOME/.local/bin"
-fi
+BIN_DIR="$HOME/.local/bin"
+LEGACY_BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
+mkdir -p "$HOME/.cache/mp3" 2>/dev/null || true
+export TMPDIR="$HOME/.cache/mp3"
 MUSIC_DIR="$HOME/storage/music"
 [ -d "$MUSIC_DIR" ] || MUSIC_DIR="$HOME/music"
 
@@ -46,7 +46,7 @@ case "$ans" in
 esac
 
 DELETE_MUSIC="n"
-if [ -d "$MUSIC_DIR" ] && [ "$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l)" -gt 0 ]; then
+if [ -d "$MUSIC_DIR" ] && [ "$(find -L "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l)" -gt 0 ]; then
   echo ""
   read -r -p "Có xóa luôn nhạc đã tải trong $MUSIC_DIR không? / Delete the downloaded music in $MUSIC_DIR too? [y/N]: " ans2
   case "$ans2" in
@@ -62,16 +62,20 @@ case "$ans3" in
 esac
 
 rm -f "$BIN_DIR/mp3" "$BIN_DIR/nhac" "$BIN_DIR/music_menu.sh" "$BIN_DIR/go-mp3" "$BIN_DIR/go-nhac" "$BIN_DIR/uninstall-mp3" 2>/dev/null || true
-rm -f "$HOME/music_menu.sh" "$HOME/uninstall.sh" "$HOME/.local/bin/mp3" "$HOME/.local/bin/nhac" "$HOME/.local/bin/go-mp3" "$HOME/.local/bin/go-nhac" 2>/dev/null || true
+if [ "$LEGACY_BIN_DIR" != "$BIN_DIR" ]; then
+  rm -f "$LEGACY_BIN_DIR/mp3" "$LEGACY_BIN_DIR/nhac" "$LEGACY_BIN_DIR/music_menu.sh" "$LEGACY_BIN_DIR/go-mp3" "$LEGACY_BIN_DIR/go-nhac" "$LEGACY_BIN_DIR/uninstall-mp3" 2>/dev/null || true
+fi
+rm -f "$HOME/music_menu.sh" "$HOME/uninstall.sh" 2>/dev/null || true
 rm -rf "$HOME/.config/mp3" "$HOME/.config/nhac" 2>/dev/null || true
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 case "$SELF" in
-  "$BIN_DIR"/*) (sleep 1; rm -f "$SELF") & ;;
+  "$BIN_DIR"/*|"$LEGACY_BIN_DIR"/*) (sleep 1; rm -f "$SELF") & ;;
 esac
 
 if [ -f "$HOME/.bashrc" ]; then
   tmp="$(mktemp)"
   grep -v "export PATH=\"\$PATH:$BIN_DIR\"" "$HOME/.bashrc" > "$tmp" 2>/dev/null || cp "$HOME/.bashrc" "$tmp"
+  grep -v "export PATH=\"\$PATH:$LEGACY_BIN_DIR\"" "$tmp" > "$tmp.new" 2>/dev/null && mv "$tmp.new" "$tmp" || true
   cp "$tmp" "$HOME/.bashrc"
   rm -f "$tmp"
 fi

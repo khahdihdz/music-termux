@@ -11,10 +11,16 @@ set -e
 
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
-BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
-if [ -z "$PREFIX" ] && [ -d "$HOME/.local/bin" ]; then
-  BIN_DIR="$HOME/.local/bin"
-fi
+# Lệnh mp3 được cài trong $HOME, không sinh file ngoài $HOME: cập nhật không
+# còn ghi vào $PREFIX/bin nữa. Bản cũ ở $PREFIX/bin sẽ bị xóa ở dưới.
+# The mp3 command lives inside $HOME, no files are created outside $HOME:
+# updates no longer write to $PREFIX/bin. Old copies there are removed below.
+BIN_DIR="$HOME/.local/bin"
+LEGACY_BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
+# File tạm cũng nằm trong $HOME (mktemp mặc định dùng /tmp, ngoài $HOME)
+# Temporary files also stay inside $HOME (mktemp defaults to /tmp, outside $HOME)
+mkdir -p "$HOME/.cache/mp3" 2>/dev/null || true
+export TMPDIR="$HOME/.cache/mp3"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -70,11 +76,16 @@ echo "  Install mp3 - Termux"
 echo "  Repo: $REPO"
 echo "=============================="
 
-mkdir -p "$BIN_DIR" "$HOME/.local/bin" 2>/dev/null || true
+mkdir -p "$BIN_DIR" 2>/dev/null || true
 
-# Xóa lệnh cũ nhac / go-nhac để tránh nhầm lẫn
-# Remove the old nhac / go-nhac commands to avoid confusion
-rm -f "$BIN_DIR/nhac" "$BIN_DIR/go-nhac" "$HOME/.local/bin/nhac" "$HOME/.local/bin/go-nhac" 2>/dev/null || true
+# Xóa lệnh cũ nhac / go-nhac và bản cũ ở $PREFIX/bin (ngoài $HOME) để tránh
+# chạy nhầm bản cũ sau khi cập nhật
+# Remove the old nhac / go-nhac commands and old copies in $PREFIX/bin
+# (outside $HOME) so the old version is not run by mistake after updating
+rm -f "$BIN_DIR/nhac" "$BIN_DIR/go-nhac" 2>/dev/null || true
+if [ "$LEGACY_BIN_DIR" != "$BIN_DIR" ]; then
+  rm -f "$LEGACY_BIN_DIR/mp3" "$LEGACY_BIN_DIR/nhac" "$LEGACY_BIN_DIR/music_menu.sh" "$LEGACY_BIN_DIR/go-mp3" "$LEGACY_BIN_DIR/go-nhac" "$LEGACY_BIN_DIR/uninstall-mp3" 2>/dev/null || true
+fi
 
 if command -v pkg >/dev/null 2>&1; then
   log_info "Đang cập nhật pkg và cài python, ffmpeg, curl... / Updating pkg and installing python, ffmpeg, curl..."
@@ -85,11 +96,11 @@ else
 fi
 
 if command -v pip >/dev/null 2>&1; then
-  log_info "Đang cài / cập nhật yt-dlp bằng pip... / Installing / updating yt-dlp with pip..."
-  pip install -U yt-dlp || log_warn "pip install yt-dlp lỗi, kiểm tra lại mạng. / pip install yt-dlp failed, check your network."
+  log_info "Đang cài / cập nhật yt-dlp bằng pip --user (vào $HOME/.local, không ra ngoài $HOME)... / Installing / updating yt-dlp with pip --user (into $HOME/.local, staying inside $HOME)..."
+  pip install --user -U yt-dlp 2>/dev/null || pip install -U yt-dlp || log_warn "pip install yt-dlp lỗi, kiểm tra lại mạng. / pip install yt-dlp failed, check your network."
 elif command -v pip3 >/dev/null 2>&1; then
-  log_info "Đang cài / cập nhật yt-dlp bằng pip3... / Installing / updating yt-dlp with pip3..."
-  pip3 install -U yt-dlp || log_warn "pip3 install yt-dlp lỗi, kiểm tra lại mạng. / pip3 install yt-dlp failed, check your network."
+  log_info "Đang cài / cập nhật yt-dlp bằng pip3 --user (vào $HOME/.local, không ra ngoài $HOME)... / Installing / updating yt-dlp with pip3 --user (into $HOME/.local, staying inside $HOME)..."
+  pip3 install --user -U yt-dlp 2>/dev/null || pip3 install -U yt-dlp || log_warn "pip3 install yt-dlp lỗi, kiểm tra lại mạng. / pip3 install yt-dlp failed, check your network."
 else
   log_err "Không tìm thấy pip / pip3. Cài python rồi chạy lại install.sh. / pip / pip3 not found. Install python and run install.sh again."
   exit 1
@@ -178,8 +189,9 @@ mkdir -p "$HOME/storage/music" "$HOME/music" 2>/dev/null || true
 echo ""
 if command -v mp3 >/dev/null 2>&1; then
   log_ok "Đã cài xong, gõ mp3 để dùng / Installed, type mp3 to use it"
-  echo "  Lệnh / Command: $(command -v mp3)"
+  echo "  Lệnh / Command: $(command -v mp3) (trong $HOME, không còn ở \$PREFIX/bin)"
   mp3 --version 2>/dev/null || true
+  echo "  Nếu gõ mp3 ở cửa sổ Termux cũ mà báo không tìm thấy, đóng mở lại Termux (đã thêm $BIN_DIR vào ~/.bashrc). / If mp3 is not found in an old Termux window, close and reopen Termux ($BIN_DIR was added to ~/.bashrc)."
   echo "  Lần đầu mở mp3 sẽ hỏi ngôn ngữ: Tiếng Việt / English. / The first time you open mp3 it will ask for your language: Vietnamese / English."
   echo "  Gỡ lệnh / Uninstall: go-mp3  hoặc / or  mp3 --uninstall"
   echo "  Nhạc lưu ở / Music saved in: ${HOME}/storage/music (hoặc / or ~/music nếu chưa cấp quyền / if permission is not granted)"

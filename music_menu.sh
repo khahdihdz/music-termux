@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.6"
+APP_VERSION="1.2.7"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -25,6 +25,13 @@ else
 fi
 CONFIG_DIR="$HOME/.config/mp3"
 CONFIG_FILE="$CONFIG_DIR/config"
+# Mọi file tạm của script đều nằm trong $HOME: mktemp mặc định dùng /tmp
+# (nằm ngoài $HOME trên Termux), nên đặt TMPDIR vào $HOME/.cache/mp3.
+# All temporary files stay inside $HOME: mktemp defaults to /tmp (outside
+# $HOME on Termux), so point TMPDIR at $HOME/.cache/mp3.
+CACHE_DIR="$HOME/.cache/mp3"
+mkdir -p "$CACHE_DIR" 2>/dev/null || true
+export TMPDIR="$CACHE_DIR"
 OLD_CONFIG_DIR="$HOME/.config/nhac"
 OLD_CONFIG_FILE="$OLD_CONFIG_DIR/config"
 DEFAULT_QUALITY="320K"
@@ -130,7 +137,9 @@ clear_version_cache() {
 
 _disk_version() {
   local f=""
-  if command -v mp3 >/dev/null 2>&1; then f="$(command -v mp3)"; elif [ -x "$PREFIX/bin/mp3" ]; then f="$PREFIX/bin/mp3"; fi
+  if [ -x "$HOME/.local/bin/mp3" ]; then f="$HOME/.local/bin/mp3";
+  elif command -v mp3 >/dev/null 2>&1; then f="$(command -v mp3)";
+  elif [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/mp3" ]; then f="${PREFIX:-/data/data/com.termux/files/usr}/bin/mp3"; fi
   if [ -n "$f" ]; then grep -E '^APP_VERSION=' "$f" 2>/dev/null | head -n1 | cut -d'"' -f2; fi
 }
 
@@ -175,12 +184,12 @@ mark_checked_now() {
 restart_with_new_version() {
   local new_mp3=""
   hash -r 2>/dev/null || true
-  if command -v mp3 >/dev/null 2>&1; then
-    new_mp3="$(command -v mp3)"
-  elif [ -x "$PREFIX/bin/mp3" ]; then
-    new_mp3="$PREFIX/bin/mp3"
-  elif [ -x "$HOME/.local/bin/mp3" ]; then
+  if [ -x "$HOME/.local/bin/mp3" ]; then
     new_mp3="$HOME/.local/bin/mp3"
+  elif command -v mp3 >/dev/null 2>&1; then
+    new_mp3="$(command -v mp3)"
+  elif [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/mp3" ]; then
+    new_mp3="${PREFIX:-/data/data/com.termux/files/usr}/bin/mp3"
   fi
   if [ -n "$new_mp3" ]; then
     log_info "$(_ "Đang mở lại mp3 với bản mới..." "Reopening mp3 with the new version...")"
@@ -778,14 +787,16 @@ menu_uninstall() {
     y|Y) ;;
     *) log_info "$(_ "Đã hủy gỡ cài đặt." "Uninstall cancelled.")"; return 0 ;;
   esac
-  if [ -x "$PREFIX/bin/go-mp3" ]; then
-    exec "$PREFIX/bin/go-mp3"
-  elif [ -x "$PREFIX/bin/go-nhac" ]; then
-    exec "$PREFIX/bin/go-nhac"
+  if [ -x "$HOME/.local/bin/go-mp3" ]; then
+    exec "$HOME/.local/bin/go-mp3"
+  elif [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-mp3" ]; then
+    exec "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-mp3"
+  elif [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-nhac" ]; then
+    exec "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-nhac"
   elif [ -x "$HOME/go-mp3" ]; then
     exec "$HOME/go-mp3"
   else
-    rm -f "$PREFIX/bin/mp3" "$PREFIX/bin/nhac" "$PREFIX/bin/music_menu.sh" "$PREFIX/bin/go-mp3" "$PREFIX/bin/go-nhac" "$HOME/music_menu.sh" 2>/dev/null
+    rm -f "$HOME/.local/bin/mp3" "$HOME/.local/bin/nhac" "$HOME/.local/bin/music_menu.sh" "$HOME/.local/bin/go-mp3" "$HOME/.local/bin/go-nhac" "${PREFIX:-/data/data/com.termux/files/usr}/bin/mp3" "${PREFIX:-/data/data/com.termux/files/usr}/bin/nhac" "${PREFIX:-/data/data/com.termux/files/usr}/bin/music_menu.sh" "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-mp3" "${PREFIX:-/data/data/com.termux/files/usr}/bin/go-nhac" "$HOME/music_menu.sh" 2>/dev/null
     if command -v mp3 >/dev/null 2>&1; then
       log_err "$(_ "Chưa gỡ hết, vẫn còn lệnh mp3 ở: " "Not fully uninstalled, mp3 is still at: ")$(command -v mp3)"
     else
