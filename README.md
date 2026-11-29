@@ -1,9 +1,21 @@
-# nhac — Tải nhạc MP3 trên Termux
+# mp3 — Tải nhạc MP3 trên Termux / Download MP3 on Termux
+
+> **Landing page:** https://khahdihdz.github.io/music-termux/
+> **Trang giới thiệu:** https://khahdihdz.github.io/music-termux/
 
 Menu Termux tải nhạc MP3 về máy từ **YouTube, Zing MP3, NhacCuaTui, SoundCloud**.
 Video YouTube tự chuyển sang MP3, không lưu file video.
+Song ngữ **Tiếng Việt / English** — lần đầu mở sẽ hỏi ngôn ngữ.
 
-## Cài đặt 1 dòng
+A Termux menu to download MP3 music from **YouTube, Zing MP3, NhacCuaTui and SoundCloud**.
+YouTube videos auto-convert to MP3, no video file is saved.
+Bilingual **Vietnamese / English** — it asks for your language on first run.
+
+---
+
+## 🇻🇳 Tiếng Việt
+
+### Cài đặt 1 dòng
 
 Chạy trong Termux:
 
@@ -14,10 +26,11 @@ curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install
 Sau đó gõ ở bất kỳ thư mục nào:
 
 ```bash
-nhac
+mp3
 ```
 
-Lệnh `nhac` vẫn dùng được sau khi đóng mở lại Termux.
+Lệnh `mp3` vẫn dùng được sau khi đóng mở lại Termux.
+Lần đầu mở `mp3` sẽ hỏi ngôn ngữ: `1. Tiếng Việt` hoặc `2. English`.
 
 Yêu cầu: Termux trên Android, không root. Chạy lần đầu:
 
@@ -27,16 +40,18 @@ termux-setup-storage
 
 Nhạc lưu ở `~/storage/music` (chưa cấp quyền thì lưu ở `~/music`).
 
-## Gỡ cài đặt
+> **Đổi tên từ v1.1.0:** lệnh cũ `nhac` đổi thành `mp3`. Cài bản mới sẽ tự xóa lệnh `nhac` và `go-nhac` cũ.
+
+### Gỡ cài đặt
 
 Có cài thì phải có gỡ. Gõ 1 trong 3 cách, cả 3 làm cùng 1 việc:
 
 ```bash
-go-nhac
+go-mp3
 ```
 
 ```bash
-nhac --uninstall
+mp3 --uninstall
 ```
 
 ```bash
@@ -47,14 +62,16 @@ Gỡ sẽ hỏi xác nhận trước. Mặc định **không xóa nhạc đã t�
 
 Cài lại bất cứ lúc nào bằng lệnh cài 1 dòng ở trên.
 
-## Cách dùng
+### Cách dùng
 
 ```bash
-nhac                  # Mở menu
-nhac --help           # Trợ giúp
-nhac --version        # Phiên bản
-nhac --uninstall      # Gỡ lệnh nhac
-nhac <link>           # Tải ngay 1 link, không mở menu
+mp3                  # Mở menu
+mp3 --help           # Trợ giúp (song ngữ)
+mp3 --version        # Phiên bản
+mp3 --uninstall      # Gỡ lệnh mp3
+mp3 --lang vi        # Đặt ngôn ngữ Tiếng Việt
+mp3 --lang en        # Đặt ngôn ngữ English
+mp3 <link>           # Tải ngay 1 link, không mở menu
 ```
 
 Menu:
@@ -67,10 +84,11 @@ Menu:
 6. Xem danh sách nhạc đã tải
 7. Mở thư mục nhạc đã tải
 8. Kiểm tra / cài đặt / cập nhật yt-dlp và ffmpeg
-9. Gỡ cài đặt lệnh nhac
-10. Thoát
+9. Đổi ngôn ngữ / Change language
+10. Gỡ cài đặt lệnh mp3
+11. Thoát
 
-## Tính năng
+### Tính năng
 
 - Chỉ tải audio, chuyển sang MP3 bằng yt-dlp + ffmpeg, không giữ file video, không để lại file `.webm` / `.part` thừa.
 - Hỗ trợ link `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
@@ -79,32 +97,138 @@ Menu:
 - Zing MP3 / NhacCuaTui chặn tải trực tiếp: tự động fallback tìm trên YouTube bằng tên bài, hỏi xác nhận trước khi tải.
 - Playlist: bài lỗi bị bỏ qua, tiếp tục bài sau, cuối cùng báo số thành công / thất bại.
 - Tên file cắt tối đa 100 byte, loại ký tự cấm, giới hạn dưới 255 byte để không lỗi trên Android.
-- Chất lượng lưu ở `~/.config/nhac/config`, mặc định 320K.
+- Ngôn ngữ lưu ở `~/.config/mp3/config`, mặc định Tiếng Việt, đổi ở mục 9 hoặc bằng `mp3 --lang en`.
+- Chất lượng lưu ở cùng file config, mặc định 320K.
 
-## File trong repo
+---
 
-- `music_menu.sh` — script menu chính, cũng là lệnh `nhac`
-- `install.sh` — cài đặt, tạo lệnh ngắn `nhac` và `go-nhac`
-- `uninstall.sh` — gỡ cài đặt, cũng là lệnh `go-nhac`
-- `README.md` — file này
+## 🇬🇧 English
 
-## Deploy lên GitHub chỉ bằng web
+### Install in 1 command
+
+Run in Termux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash
+```
+
+Then type from any folder:
+
+```bash
+mp3
+```
+
+The `mp3` command still works after closing and reopening Termux.
+On first run, `mp3` asks for your language: `1. Vietnamese` or `2. English`.
+
+Requirements: Termux on Android, no root. Run once:
+
+```bash
+termux-setup-storage
+```
+
+Music is saved in `~/storage/music` (or `~/music` if permission is not granted).
+
+> **Renamed in v1.1.0:** the old `nhac` command is now `mp3`. Installing the new version removes the old `nhac` and `go-nhac` commands.
+
+### Uninstall
+
+If you can install it, you can uninstall it. Any of these 3 does the same thing:
+
+```bash
+go-mp3
+```
+
+```bash
+mp3 --uninstall
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/uninstall.sh | bash
+```
+
+Uninstall asks for confirmation first. By default it **does not delete downloaded music** and **does not remove yt-dlp / ffmpeg**. It only deletes them if you choose `y` at the separate prompt.
+
+Reinstall anytime with the 1-line install command above.
+
+### Usage
+
+```bash
+mp3                  # Open the menu
+mp3 --help           # Help (bilingual)
+mp3 --version        # Version
+mp3 --uninstall      # Uninstall the mp3 command
+mp3 --lang vi        # Set Vietnamese
+mp3 --lang en        # Set English
+mp3 <link>           # Download 1 link now, without opening the menu
+```
+
+Menu:
+
+1. Download music by link (Zing MP3 / NhacCuaTui / SoundCloud)
+2. Download music from YouTube by video / Shorts link
+3. Search music on YouTube and download (10 results to choose from)
+4. Download a YouTube playlist / album by link
+5. Choose default MP3 quality: 128K / 192K / 320K / best
+6. View downloaded music
+7. Open the downloaded music folder
+8. Check / install / update yt-dlp and ffmpeg
+9. Change language / Đổi ngôn ngữ
+10. Uninstall the mp3 command
+11. Exit
+
+### Features
+
+- Audio only, converted to MP3 with yt-dlp + ffmpeg, no video kept, no leftover `.webm` / `.part` files.
+- Supports `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
+- YouTube search: `ytsearch10:<track + artist>`, choose one, several, or `all`.
+- Metadata and thumbnail embedded as MP3 cover art.
+- Zing MP3 / NhacCuaTui blocking direct download: auto-fallback to the same track on YouTube, asks before downloading.
+- Playlist: failed tracks are skipped, the next track continues, succeeded / failed count at the end.
+- Filenames trimmed to 100 bytes, forbidden characters removed, under 255 bytes so they never fail on Android.
+- Language saved in `~/.config/mp3/config`, default Vietnamese, change in item 9 or with `mp3 --lang en`.
+- Quality saved in the same config file, default 320K.
+
+---
+
+## File trong repo / Files in this repo
+
+- `music_menu.sh` — script menu chính, cũng là lệnh `mp3` / main menu script, also the `mp3` command
+- `install.sh` — cài đặt, tạo lệnh ngắn `mp3` và `go-mp3` / install, creates the short `mp3` and `go-mp3` commands
+- `uninstall.sh` — gỡ cài đặt, cũng là lệnh `go-mp3` / uninstall, also the `go-mp3` command
+- `index.html` — landing page chuyên nghiệp, song ngữ VI / EN / professional bilingual landing page (VI / EN)
+- `README.md` — file này / this file
+
+## Landing page / Trang giới thiệu
+
+`index.html` ở gốc repo, dùng cho GitHub Pages:
+
+1. Vào repo **Settings > Pages**.
+2. Source: **Deploy from a branch**, Branch: **main**, Folder: **/ (root)**.
+3. Lưu lại, mở https://khahdihdz.github.io/music-termux/
+
+Trang có nút chuyển ngôn ngữ VI / EN, nút sao chép lệnh cài, bảng lệnh, FAQ song ngữ.
+
+## Deploy lên GitHub chỉ bằng web / Deploy to GitHub by web only
 
 Không dùng git, không dùng token, không dùng lệnh `gh`.
+No git, no token, no `gh` command.
 
 1. Vào [github.com/new](https://github.com/new), tạo repo public mới tên `music-termux`, để trống, không tick README, .gitignore, license, bấm **Create repository**.
-2. Trong repo mới, bấm **Add file > Upload files**, kéo thả 4 file `music_menu.sh`, `install.sh`, `uninstall.sh`, `README.md` lên, bấm **Commit changes** trực tiếp vào nhánh `main`.
-3. Kiểm tra 4 file đã có trên `main`, bấm vào `install.sh` > **Raw** để lấy đúng link raw, test trên Termux:
+2. Trong repo mới, bấm **Add file > Upload files**, kéo thả 5 file `music_menu.sh`, `install.sh`, `uninstall.sh`, `index.html`, `README.md` lên, bấm **Commit changes** trực tiếp vào nhánh `main`.
+3. Kiểm tra 5 file đã có trên `main`, bấm vào `install.sh` > **Raw** để lấy đúng link raw, test trên Termux:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash
-   nhac
-   go-nhac
+   mp3
+   go-mp3
    ```
 4. Sửa code sau này: chỉ cần upload lại file đã sửa qua web, đè lên file cũ, commit, không cần git pull / push.
 
-## Test nhanh
+## Test nhanh / Quick test
 
-1. `nhac` → chọn 2, dán 1 link video YouTube → kiểm tra có file MP3 trong `~/storage/music`, không còn file video.
-2. `nhac` → chọn 3, nhập tên bài + ca sĩ → chọn 1 số → kiểm tra file MP3.
-3. `nhac` → chọn 1, dán 1 link Zing MP3 → nếu link gốc lỗi, kiểm tra có hỏi fallback YouTube không.
-4. `go-nhac` → gõ `y` → kiểm tra `which nhac` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
+1. `mp3` → lần đầu chọn `2` (English) rồi chọn `9` đổi lại `1` (Tiếng Việt) → kiểm tra menu đổi ngôn ngữ ngay.
+2. `mp3` → chọn 2, dán 1 link video YouTube → kiểm tra có file MP3 trong `~/storage/music`, không còn file video.
+3. `mp3` → chọn 3, nhập tên bài + ca sĩ → chọn 1 số → kiểm tra file MP3.
+4. `mp3` → chọn 1, dán 1 link Zing MP3 → nếu link gốc lỗi, kiểm tra có hỏi fallback YouTube không.
+5. `go-mp3` → gõ `y` → kiểm tra `which mp3` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
+6. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.

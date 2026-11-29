@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MP3 Termux — Tải nhạc MP3 trên Android | Download MP3 on Termux</title>
+<meta name="description" content="MP3 Termux: tải nhạc MP3 từ YouTube, Zing MP3, NhacCuaTui, SoundCloud trên Termux. Video tự chuyển sang MP3, lệnh ngắn mp3, song ngữ Việt / English. Download MP3 from YouTube, Zing MP3, NhacCuaTui and SoundCloud on Termux.">
+<meta property="og:title" content="MP3 Termux — Tải nhạc MP3 trên Android">
+<meta property="og:description" content="1 lệnh cài đặt. Gõ mp3 ở bất kỳ đâu. Video YouTube tự chuyển sang MP3. Song ngữ Việt / English.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+<style>
+:root{--bg:#07090d;--card:#0f141c;--card2:#131a24;--text:#eef2f7;--muted:#9aa7b8;--accent:#22c55e;--accent2:#38bdf8;--border:#1f2a38;--code:#0a0f16}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;background:rgba(7,9,13,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);z-index:10}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px}
+.logo span{color:var(--accent)}
+.navlinks{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.navlinks a{color:var(--muted);font-size:14px}
+.lang{display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+.lang button{background:transparent;color:var(--muted);border:0;padding:7px 14px;cursor:pointer;font-weight:700}
+.lang button.active{background:var(--accent);color:#04140a}
+.hero{padding:72px 0 40px;text-align:center}
+.badge{display:inline-block;background:#132a1c;color:#86efac;border:1px solid #1f4d2e;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.1;margin:18px 0 12px}
+h1 .grad{background:linear-gradient(90deg,#22c55e,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:18px;max-width:760px;margin:0 auto}
+.install{margin:28px auto 0;max-width:760px;background:var(--code);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:left}
+.install code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;word-break:break-all;color:#d1fae5}
+.install .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.copy{background:var(--accent);color:#04140a;border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;white-space:nowrap}
+.cta{margin-top:20px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 20px;border-radius:12px;font-weight:800;border:1px solid var(--border);color:var(--text);background:var(--card)}
+.btn.primary{background:var(--accent);color:#04140a;border-color:var(--accent)}
+.btn:hover{text-decoration:none;opacity:.92}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:36px 0}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:center}
+.stat b{font-size:24px;display:block}
+.stat span{color:var(--muted);font-size:13px}
+section{padding:36px 0}
+h2{font-size:28px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
+.card h3{margin:6px 0 8px;font-size:18px}
+.card p{color:var(--muted);margin:0;font-size:15px}
+.icon{font-size:26px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.step{background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:20px}
+.step b{font-size:28px;color:var(--accent)}
+.terminal{background:#000;border:1px solid var(--border);border-radius:14px;padding:18px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;overflow:auto}
+.terminal .g{color:#86efac}.terminal .c{color:#7dd3fc}.terminal .m{color:#9aa7b8}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--border);font-size:15px}
+th{background:var(--card2)}
+td code, .faq code{background:#0a0f16;padding:2px 6px;border-radius:6px;font-size:13px}
+.faq details{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:700}
+.faq p{color:var(--muted)}
+footer{border-top:1px solid var(--border);padding:28px 0 40px;color:var(--muted);font-size:14px;text-align:center}
+@media(max-width:760px){.grid,.steps,.stats{grid-template-columns:1fr 1fr}.navlinks a{display:none}.hero{padding:48px 0 24px}}
+@media(max-width:480px){.grid,.steps,.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav>
+      <div class="logo">🎵 MP3<span> Termux</span></div>
+      <div class="navlinks">
+        <a href="#features" data-vi="Tính năng" data-en="Features">Tính năng</a>
+        <a href="#install" data-vi="Cài đặt" data-en="Install">Cài đặt</a>
+        <a href="#usage" data-vi="Cách dùng" data-en="Usage">Cách dùng</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/khahdihdz/music-termux">GitHub</a>
+        <div class="lang" role="group" aria-label="Language">
+          <button id="btn-vi" class="active" onclick="setLang('vi')">Tiếng Việt</button>
+          <button id="btn-en" onclick="setLang('en')">English</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="badge">v1.1.0 • Termux • Android • <span data-vi="Không root" data-en="No root">Không root</span></span>
+    <h1><span data-vi="Tải nhạc MP3" data-en="Download MP3 music">Tải nhạc MP3</span><br><span class="grad" data-vi="chỉ với 1 lệnh mp3" data-en="with just one mp3 command">chỉ với 1 lệnh mp3</span></h1>
+    <p class="lead" data-vi="Từ YouTube, Zing MP3, NhacCuaTui và SoundCloud. Video tự chuyển sang MP3, không lưu file video. Lần đầu mở sẽ hỏi ngôn ngữ: Tiếng Việt hoặc English." data-en="From YouTube, Zing MP3, NhacCuaTui and SoundCloud. Videos auto-convert to MP3, no video file is saved. On first run it asks for your language: Vietnamese or English.">Từ YouTube, Zing MP3, NhacCuaTui và SoundCloud. Video tự chuyển sang MP3, không lưu file video. Lần đầu mở sẽ hỏi ngôn ngữ: Tiếng Việt hoặc English.</p>
+
+    <div class="install" id="install">
+      <div class="row">
+        <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash</code>
+        <button class="copy" onclick="copyInstall()" data-vi="Sao chép" data-en="Copy">Sao chép</button>
+      </div>
+      <div style="color:var(--muted);font-size:13px;margin-top:10px">$ <span data-vi="cài xong, gõ" data-en="after installing, type">cài xong, gõ</span> <b style="color:#fff">mp3</b> <span data-vi="ở bất kỳ thư mục nào" data-en="from any folder">ở bất kỳ thư mục nào</span></div>
+    </div>
+
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/khahdihdz/music-termux" data-vi="Xem trên GitHub" data-en="View on GitHub">Xem trên GitHub</a>
+      <a class="btn" href="#features" data-vi="Xem tính năng" data-en="See features">Xem tính năng</a>
+      <a class="btn" href="#faq" data-vi="Gỡ cài đặt: go-mp3" data-en="Uninstall: go-mp3">Gỡ cài đặt: go-mp3</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>4</b><span data-vi="nguồn nhạc" data-en="music sources">nguồn nhạc</span></div>
+      <div class="stat"><b>320K</b><span data-vi="chất lượng tối đa" data-en="max quality">chất lượng tối đa</span></div>
+      <div class="stat"><b>1</b><span data-vi="lệnh cài đặt" data-en="install command">lệnh cài đặt</span></div>
+      <div class="stat"><b>2</b><span data-vi="ngôn ngữ: VI / EN" data-en="languages: VI / EN">ngôn ngữ: VI / EN</span></div>
+    </div>
+  </div>
+
+  <section id="features">
+    <h2 data-vi="Tính năng" data-en="Features">Tính năng</h2>
+    <p class="sub" data-vi="Mọi thứ bạn cần để tải nhạc trên điện thoại, không cần máy tính." data-en="Everything you need to download music on your phone, no computer required.">Mọi thứ bạn cần để tải nhạc trên điện thoại, không cần máy tính.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">▶️</div><h3 data-vi="YouTube → MP3" data-en="YouTube → MP3">YouTube → MP3</h3><p data-vi="Dán link video, Shorts hoặc youtu.be. Chỉ tải audio, tự chuyển sang MP3, không lưu video, không để lại file .webm hay .part." data-en="Paste a video, Shorts or youtu.be link. Audio only, auto-converts to MP3, no video saved, no leftover .webm or .part files.">Dán link video, Shorts hoặc youtu.be. Chỉ tải audio, tự chuyển sang MP3, không lưu video, không để lại file .webm hay .part.</p></div>
+      <div class="card"><div class="icon">🔎</div><h3 data-vi="Tìm kiếm YouTube" data-en="YouTube search">Tìm kiếm YouTube</h3><p data-vi="Nhập tên bài + ca sĩ, hiện 10 kết quả có kênh, thời lượng và lượt xem. Chọn 1, nhiều số, hoặc all để tải hết." data-en="Enter track + artist, see 10 results with channel, duration and views. Choose one, several, or all to download them all.">Nhập tên bài + ca sĩ, hiện 10 kết quả có kênh, thời lượng và lượt xem. Chọn 1, nhiều số, hoặc all để tải hết.</p></div>
+      <div class="card"><div class="icon">🎧</div><h3 data-vi="Zing MP3 / NhacCuaTui" data-en="Zing MP3 / NhacCuaTui">Zing MP3 / NhacCuaTui</h3><p data-vi="Tải theo link Zing MP3, NhacCuaTui và SoundCloud. Nếu link gốc bị chặn, tự fallback tìm bản đó trên YouTube, hỏi xác nhận trước khi tải." data-en="Download by Zing MP3, NhacCuaTui and SoundCloud links. If the original link is blocked, it falls back to the same track on YouTube and asks before downloading.">Tải theo link Zing MP3, NhacCuaTui và SoundCloud. Nếu link gốc bị chặn, tự fallback tìm bản đó trên YouTube, hỏi xác nhận trước khi tải.</p></div>
+      <div class="card"><div class="icon">📃</div><h3 data-vi="Playlist & album" data-en="Playlist & album">Playlist & album</h3><p data-vi="Tải cả playlist YouTube hoặc album theo link. Bài lỗi bị bỏ qua, tiếp tục bài sau, cuối cùng báo số thành công / thất bại." data-en="Download a whole YouTube playlist or album by link. Failed tracks are skipped, the next track continues, and you get a succeeded / failed count at the end.">Tải cả playlist YouTube hoặc album theo link. Bài lỗi bị bỏ qua, tiếp tục bài sau, cuối cùng báo số thành công / thất bại.</p></div>
+      <div class="card"><div class="icon">🎚️</div><h3 data-vi="Chất lượng & metadata" data-en="Quality & metadata">Chất lượng & metadata</h3><p data-vi="Chọn 128K / 192K / 320K / tốt nhất. Nhúng metadata và thumbnail làm ảnh bìa MP3. Tên file cắt gọn dưới 255 byte, không lỗi trên Android." data-en="Choose 128K / 192K / 320K / best. Metadata and thumbnail are embedded as MP3 cover art. Filenames are trimmed under 255 bytes, so they never fail on Android.">Chọn 128K / 192K / 320K / tốt nhất. Nhúng metadata và thumbnail làm ảnh bìa MP3. Tên file cắt gọn dưới 255 byte, không lỗi trên Android.</p></div>
+      <div class="card"><div class="icon">🌐</div><h3 data-vi="Song ngữ & lệnh ngắn" data-en="Bilingual & short command">Song ngữ & lệnh ngắn</h3><p data-vi="Lần đầu mở mp3 sẽ hỏi ngôn ngữ. Đổi ngôn ngữ bất cứ lúc nào ở mục 9, hoặc bằng mp3 --lang en. Lệnh mp3 dùng được ở bất kỳ thư mục nào, gỡ bằng go-mp3." data-en="On first run, mp3 asks for your language. Change it anytime in item 9, or with mp3 --lang en. The mp3 command works from any folder, uninstall with go-mp3.">Lần đầu mở mp3 sẽ hỏi ngôn ngữ. Đổi ngôn ngữ bất cứ lúc nào ở mục 9, hoặc bằng mp3 --lang en. Lệnh mp3 dùng được ở bất kỳ thư mục nào, gỡ bằng go-mp3.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-vi="Cài đặt trong 3 bước" data-en="Install in 3 steps">Cài đặt trong 3 bước</h2>
+    <p class="sub" data-vi="Chỉ cần Termux trên Android, không root." data-en="You only need Termux on Android, no root.">Chỉ cần Termux trên Android, không root.</p>
+    <div class="steps">
+      <div class="step"><b>1</b><h3 data-vi="Cấp quyền lưu trữ" data-en="Grant storage access">Cấp quyền lưu trữ</h3><p data-vi="Trong Termux, chạy termux-setup-storage để nhạc lưu được vào ~/storage/music." data-en="In Termux, run termux-setup-storage so music can be saved to ~/storage/music.">Trong Termux, chạy <code>termux-setup-storage</code> để nhạc lưu được vào <code>~/storage/music</code>.</p></div>
+      <div class="step"><b>2</b><h3 data-vi="Chạy 1 lệnh cài" data-en="Run 1 install command">Chạy 1 lệnh cài</h3><p data-vi="Dán lệnh cài ở đầu trang. Script tự cài python, ffmpeg, yt-dlp và tạo lệnh mp3." data-en="Paste the install command at the top of this page. The script installs python, ffmpeg, yt-dlp and creates the mp3 command.">Dán lệnh cài ở đầu trang. Script tự cài python, ffmpeg, yt-dlp và tạo lệnh <code>mp3</code>.</p></div>
+      <div class="step"><b>3</b><h3 data-vi="Chọn ngôn ngữ & tải nhạc" data-en="Pick a language & download">Chọn ngôn ngữ & tải nhạc</h3><p data-vi="Gõ mp3, chọn Tiếng Việt hoặc English lần đầu, rồi chọn mục 2 hoặc 3 để tải nhạc." data-en="Type mp3, pick Vietnamese or English on first run, then choose item 2 or 3 to download music.">Gõ <code>mp3</code>, chọn Tiếng Việt hoặc English lần đầu, rồi chọn mục 2 hoặc 3 để tải nhạc.</p></div>
+    </div>
+  </section>
+
+  <section id="usage">
+    <h2 data-vi="Cách dùng" data-en="Usage">Cách dùng</h2>
+    <div class="terminal">
+<span class="g">$</span> <span class="c">curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash</span><br>
+<span class="g">$</span> <span class="c">mp3</span> <span class="m"># mở menu / open the menu</span><br>
+<span class="g">$</span> <span class="c">mp3 https://www.youtube.com/watch?v=...</span> <span class="m"># tải ngay 1 link / download 1 link now</span><br>
+<span class="g">$</span> <span class="c">mp3 --lang en</span> <span class="m"># đổi sang English / switch to English</span><br>
+<span class="g">$</span> <span class="c">mp3 --uninstall</span> <span class="m"># gỡ lệnh mp3 / uninstall the mp3 command</span>
+    </div>
+    <div style="height:16px"></div>
+    <table>
+      <tr><th data-vi="Lệnh" data-en="Command">Lệnh</th><th data-vi="Để làm gì" data-en="What it does">Để làm gì</th></tr>
+      <tr><td><code>mp3</code></td><td data-vi="Mở menu 11 mục" data-en="Open the 11-item menu">Mở menu 11 mục</td></tr>
+      <tr><td><code>mp3 &lt;link&gt;</code></td><td data-vi="Tải ngay 1 link, không mở menu" data-en="Download 1 link now, without opening the menu">Tải ngay 1 link, không mở menu</td></tr>
+      <tr><td><code>mp3 --lang vi</code> / <code>mp3 --lang en</code></td><td data-vi="Đặt ngôn ngữ Tiếng Việt / English" data-en="Set language to Vietnamese / English">Đặt ngôn ngữ Tiếng Việt / English</td></tr>
+      <tr><td><code>mp3 --uninstall</code></td><td data-vi="Gỡ lệnh mp3, hỏi xác nhận trước" data-en="Uninstall the mp3 command, asks for confirmation first">Gỡ lệnh mp3, hỏi xác nhận trước</td></tr>
+      <tr><td><code>go-mp3</code></td><td data-vi="Lệnh gỡ ngắn, làm cùng việc với mp3 --uninstall" data-en="Short uninstall command, same as mp3 --uninstall">Lệnh gỡ ngắn, làm cùng việc với <code>mp3 --uninstall</code></td></tr>
+    </table>
+    <p style="color:var(--muted)"><span data-vi="Nhạc lưu ở" data-en="Music is saved in">Nhạc lưu ở</span> <code>~/storage/music</code> <span data-vi="(chưa cấp quyền thì lưu ở ~/music). Lệnh cũ nhac đã đổi thành mp3 từ v1.1.0, cài bản mới sẽ tự xóa lệnh nhac cũ." data-en="(or ~/music if storage permission is not granted). The old nhac command was renamed to mp3 in v1.1.0; installing the new version removes the old nhac command.">(chưa cấp quyền thì lưu ở ~/music). Lệnh cũ <code>nhac</code> đã đổi thành <code>mp3</code> từ v1.1.0, cài bản mới sẽ tự xóa lệnh nhac cũ.</span></p>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2>FAQ</h2>
+    <details><summary data-vi="Nhạc tải về lưu ở đâu?" data-en="Where is downloaded music saved?">Nhạc tải về lưu ở đâu?</summary><p data-vi="Ở ~/storage/music sau khi chạy termux-setup-storage. Chưa cấp quyền thì lưu ở ~/music. Xem danh sách ở mục 6 trong menu mp3." data-en="In ~/storage/music after running termux-setup-storage. Without permission it is saved in ~/music. See the list in item 6 of the mp3 menu.">Ở <code>~/storage/music</code> sau khi chạy <code>termux-setup-storage</code>. Chưa cấp quyền thì lưu ở <code>~/music</code>. Xem danh sách ở mục 6 trong menu <code>mp3</code>.</p></details>
+    <details><summary data-vi="Video YouTube có bị lưu lại không?" data-en="Is the YouTube video saved too?">Video YouTube có bị lưu lại không?</summary><p data-vi="Không. Script chỉ tải audio, chuyển sang MP3 bằng ffmpeg, không giữ file video, không để lại file .webm hay .part." data-en="No. The script downloads audio only, converts it to MP3 with ffmpeg, does not keep the video, and leaves no .webm or .part files.">Không. Script chỉ tải audio, chuyển sang MP3 bằng ffmpeg, không giữ file video, không để lại file .webm hay .part.</p></details>
+    <details><summary data-vi="Gỡ cài đặt có xóa nhạc không?" data-en="Does uninstalling delete my music?">Gỡ cài đặt có xóa nhạc không?</summary><p data-vi="Mặc định không xóa nhạc và không xóa yt-dlp / ffmpeg. Chỉ xóa khi bạn chọn y ở câu hỏi riêng khi gỡ. Gỡ bằng go-mp3, mp3 --uninstall, hoặc mục 10 trong menu." data-en="By default it does not delete music and does not remove yt-dlp / ffmpeg. It only deletes them if you choose y at the separate prompt during uninstall. Uninstall with go-mp3, mp3 --uninstall, or item 10 in the menu.">Mặc định không xóa nhạc và không xóa yt-dlp / ffmpeg. Chỉ xóa khi bạn chọn <code>y</code> ở câu hỏi riêng khi gỡ. Gỡ bằng <code>go-mp3</code>, <code>mp3 --uninstall</code>, hoặc mục 10 trong menu.</p></details>
+    <details><summary data-vi="Đổi ngôn ngữ như thế nào?" data-en="How do I change the language?">Đổi ngôn ngữ như thế nào?</summary><p data-vi="Lần đầu mở mp3 sẽ hỏi ngôn ngữ. Sau đó đổi ở mục 9 trong menu, hoặc chạy mp3 --lang vi hay mp3 --lang en." data-en="On first run, mp3 asks for your language. Later, change it in item 9 of the menu, or run mp3 --lang vi or mp3 --lang en.">Lần đầu mở <code>mp3</code> sẽ hỏi ngôn ngữ. Sau đó đổi ở mục 9 trong menu, hoặc chạy <code>mp3 --lang vi</code> hay <code>mp3 --lang en</code>.</p></details>
+    <details><summary data-vi="Lệnh nhac cũ đâu rồi?" data-en="What happened to the old nhac command?">Lệnh nhac cũ đâu rồi?</summary><p data-vi="Từ v1.1.0, lệnh nhac đổi thành mp3 cho ngắn và dễ nhớ. Cài bản mới sẽ tự xóa lệnh nhac và go-nhac cũ." data-en="Since v1.1.0, the nhac command was renamed to mp3 to be shorter and easier to remember. Installing the new version removes the old nhac and go-nhac commands.">Từ v1.1.0, lệnh <code>nhac</code> đổi thành <code>mp3</code> cho ngắn và dễ nhớ. Cài bản mới sẽ tự xóa lệnh <code>nhac</code> và <code>go-nhac</code> cũ.</p></details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>🎵 <b>MP3 Termux</b> v1.1.0 • <a href="https://github.com/khahdihdz/music-termux">github.com/khahdihdz/music-termux</a></p>
+    <p data-vi="Chỉ tải nhạc để nghe cá nhân. Tôn trọng bản quyền của nghệ sĩ và nền tảng." data-en="Download music for personal listening only. Respect the rights of artists and platforms.">Chỉ tải nhạc để nghe cá nhân. Tôn trọng bản quyền của nghệ sĩ và nền tảng.</p>
+  </div>
+</footer>
+
+<script>
+function setLang(lang){
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-vi]').forEach(function(el){
+    el.textContent = lang === 'en' ? el.getAttribute('data-en') : el.getAttribute('data-vi');
+  });
+  document.getElementById('btn-vi').classList.toggle('active', lang === 'vi');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  try{ localStorage.setItem('mp3-lang', lang); }catch(e){}
+  var url = new URL(window.location.href);
+  url.searchParams.set('lang', lang);
+  history.replaceState(null, '', url);
+}
+function copyInstall(){
+  var text = document.getElementById('install-cmd').textContent;
+  if(navigator.clipboard){ navigator.clipboard.writeText(text); }
+  else{
+    var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t);
+  }
+}
+(function(){
+  var params = new URLSearchParams(window.location.search);
+  var lang = params.get('lang') || (function(){ try{ return localStorage.getItem('mp3-lang'); }catch(e){ return null; } })() || 'vi';
+  if(lang !== 'en') lang = 'vi';
+  setLang(lang);
+})();
+</script>
+</body>
+</html>

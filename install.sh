@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# install.sh - Cài lệnh ngắn `nhac` cho Termux, dùng được ở bất kỳ đâu
-# Cách dùng:
+# install.sh - Cài lệnh ngắn `mp3` cho Termux, dùng được ở bất kỳ đâu
+# Install the short `mp3` command for Termux, usable from anywhere
+# Cách dùng / Usage:
 #   curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash
 #   bash install.sh
-#   bash install.sh --uninstall   (gỡ lệnh nhac)
+#   bash install.sh --uninstall   (gỡ lệnh mp3 / uninstall the mp3 command)
+# Lệnh cũ `nhac` đã đổi thành `mp3` từ v1.1.0. Script này tự xóa lệnh cũ nhac / go-nhac.
+# The old `nhac` command was renamed to `mp3` in v1.1.0. This script removes the old nhac / go-nhac commands.
 set -e
 
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
-# Fallback nếu PREFIX không có (chạy thử ngoài Termux)
 if [ -z "$PREFIX" ] && [ -d "$HOME/.local/bin" ]; then
   BIN_DIR="$HOME/.local/bin"
 fi
@@ -24,119 +26,110 @@ log_err()  { printf "${RED}[✗] %s${NC}\n" "$*" >&2; }
 log_info() { printf "${CYAN}[i] %s${NC}\n" "$*"; }
 log_warn() { printf "${YELLOW}[!] %s${NC}\n" "$*"; }
 
-# Nếu gọi --uninstall thì chuyển sang uninstall.sh
+# Nếu gọi --uninstall thì chuyển sang uninstall.sh / go-mp3
 if [ "${1:-}" = "--uninstall" ]; then
-  if [ -x "$BIN_DIR/go-nhac" ]; then
-    exec "$BIN_DIR/go-nhac"
+  if [ -x "$BIN_DIR/go-mp3" ]; then
+    exec "$BIN_DIR/go-mp3"
   fi
-  # Tải uninstall.sh từ GitHub rồi chạy
   tmp="$(mktemp)"
   if curl -fsSL "$RAW_BASE/uninstall.sh" -o "$tmp" 2>/dev/null; then
     bash "$tmp"
     rm -f "$tmp"
     exit $?
   fi
-  log_err "Không tìm thấy lệnh gỡ go-nhac và không tải được uninstall.sh từ GitHub."
+  log_err "Không tìm thấy lệnh gỡ go-mp3 và không tải được uninstall.sh từ GitHub. / go-mp3 not found and uninstall.sh could not be downloaded from GitHub."
   exit 1
 fi
 
 echo "=============================="
-echo "  Cài đặt nhac - Termux"
+echo "  Cài đặt mp3 - Termux"
+echo "  Install mp3 - Termux"
 echo "  Repo: $REPO"
 echo "=============================="
 
-# 1. Thư mục bin
 mkdir -p "$BIN_DIR" "$HOME/.local/bin" 2>/dev/null || true
 
-# 2. Cài phụ thuộc (chỉ khi có pkg - Termux)
+# Xóa lệnh cũ nhac / go-nhac để tránh nhầm lẫn
+# Remove the old nhac / go-nhac commands to avoid confusion
+rm -f "$BIN_DIR/nhac" "$BIN_DIR/go-nhac" "$HOME/.local/bin/nhac" "$HOME/.local/bin/go-nhac" 2>/dev/null || true
+
 if command -v pkg >/dev/null 2>&1; then
-  log_info "Đang cập nhật pkg và cài python, ffmpeg, curl..."
-  pkg update -y || log_warn "pkg update lỗi, vẫn tiếp tục."
-  pkg install -y python ffmpeg curl || log_warn "Cài pkg lỗi một phần, vẫn tiếp tục."
+  log_info "Đang cập nhật pkg và cài python, ffmpeg, curl... / Updating pkg and installing python, ffmpeg, curl..."
+  pkg update -y || log_warn "pkg update lỗi, vẫn tiếp tục. / pkg update failed, continuing."
+  pkg install -y python ffmpeg curl || log_warn "Cài pkg lỗi một phần, vẫn tiếp tục. / pkg install partly failed, continuing."
 else
-  log_warn "Không thấy pkg (không phải Termux). Bỏ qua bước pkg, cần tự có python3, ffmpeg, curl."
+  log_warn "Không thấy pkg (không phải Termux). Bỏ qua bước pkg, cần tự có python3, ffmpeg, curl. / pkg not found (not Termux). Please install python3, ffmpeg, curl yourself."
 fi
 
-# 3. Cài / cập nhật yt-dlp
 if command -v pip >/dev/null 2>&1; then
-  log_info "Đang cài / cập nhật yt-dlp bằng pip..."
-  pip install -U yt-dlp || log_warn "pip install yt-dlp lỗi, kiểm tra lại mạng."
+  log_info "Đang cài / cập nhật yt-dlp bằng pip... / Installing / updating yt-dlp with pip..."
+  pip install -U yt-dlp || log_warn "pip install yt-dlp lỗi, kiểm tra lại mạng. / pip install yt-dlp failed, check your network."
 elif command -v pip3 >/dev/null 2>&1; then
-  log_info "Đang cài / cập nhật yt-dlp bằng pip3..."
-  pip3 install -U yt-dlp || log_warn "pip3 install yt-dlp lỗi, kiểm tra lại mạng."
+  log_info "Đang cài / cập nhật yt-dlp bằng pip3... / Installing / updating yt-dlp with pip3..."
+  pip3 install -U yt-dlp || log_warn "pip3 install yt-dlp lỗi, kiểm tra lại mạng. / pip3 install yt-dlp failed, check your network."
 else
-  log_err "Không tìm thấy pip / pip3. Cài python rồi chạy lại install.sh."
+  log_err "Không tìm thấy pip / pip3. Cài python rồi chạy lại install.sh. / pip / pip3 not found. Install python and run install.sh again."
   exit 1
 fi
 
-# 4. Lấy music_menu.sh: ưu tiên file cùng thư mục (khi chạy local), fallback tải từ GitHub
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-INSTALLED=0
 if [ -f "$SCRIPT_DIR/music_menu.sh" ] && [ "$SCRIPT_DIR" != "$BIN_DIR" ]; then
-  log_info "Dùng music_menu.sh local ở: $SCRIPT_DIR/music_menu.sh"
+  log_info "Dùng music_menu.sh local ở: $SCRIPT_DIR/music_menu.sh / Using local music_menu.sh"
   cp "$SCRIPT_DIR/music_menu.sh" "$BIN_DIR/music_menu.sh"
-  INSTALLED=1
 elif [ -f "./music_menu.sh" ]; then
-  log_info "Dùng music_menu.sh ở thư mục hiện tại."
+  log_info "Dùng music_menu.sh ở thư mục hiện tại. / Using music_menu.sh in the current folder."
   cp "./music_menu.sh" "$BIN_DIR/music_menu.sh"
-  INSTALLED=1
 else
-  log_info "Đang tải music_menu.sh từ GitHub..."
-  if curl -fsSL "$RAW_BASE/music_menu.sh" -o "$BIN_DIR/music_menu.sh"; then
-    INSTALLED=1
-  else
-    log_err "Không tải được music_menu.sh từ $RAW_BASE/music_menu.sh - kiểm tra mạng hoặc repo đã deploy chưa."
+  log_info "Đang tải music_menu.sh từ GitHub... / Downloading music_menu.sh from GitHub..."
+  if ! curl -fsSL "$RAW_BASE/music_menu.sh" -o "$BIN_DIR/music_menu.sh"; then
+    log_err "Không tải được music_menu.sh từ $RAW_BASE/music_menu.sh - kiểm tra mạng hoặc repo đã deploy chưa. / Could not download music_menu.sh - check your network or whether the repo is deployed."
     exit 1
   fi
 fi
 
-# 5. Lấy uninstall.sh để làm lệnh go-nhac
 if [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
-  cp "$SCRIPT_DIR/uninstall.sh" "$BIN_DIR/go-nhac"
+  cp "$SCRIPT_DIR/uninstall.sh" "$BIN_DIR/go-mp3"
 elif [ -f "./uninstall.sh" ]; then
-  cp "./uninstall.sh" "$BIN_DIR/go-nhac"
+  cp "./uninstall.sh" "$BIN_DIR/go-mp3"
 else
-  log_info "Đang tải uninstall.sh từ GitHub để làm lệnh go-nhac..."
-  curl -fsSL "$RAW_BASE/uninstall.sh" -o "$BIN_DIR/go-nhac" || log_warn "Không tải được uninstall.sh, lệnh go-nhac sẽ không có. Vẫn có thể gỡ bằng: nhac --uninstall"
+  log_info "Đang tải uninstall.sh từ GitHub để làm lệnh go-mp3... / Downloading uninstall.sh from GitHub for the go-mp3 command..."
+  curl -fsSL "$RAW_BASE/uninstall.sh" -o "$BIN_DIR/go-mp3" || log_warn "Không tải được uninstall.sh, lệnh go-mp3 sẽ không có. Vẫn có thể gỡ bằng: mp3 --uninstall / uninstall.sh could not be downloaded, go-mp3 will be missing. You can still uninstall with: mp3 --uninstall"
 fi
 
-# 6. Tạo lệnh ngắn nhac
-cp "$BIN_DIR/music_menu.sh" "$BIN_DIR/nhac"
-chmod +x "$BIN_DIR/music_menu.sh" "$BIN_DIR/nhac" 2>/dev/null || true
-[ -f "$BIN_DIR/go-nhac" ] && chmod +x "$BIN_DIR/go-nhac" 2>/dev/null || true
-# Giữ 1 bản ở HOME để tiện sửa / xem
+cp "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3"
+chmod +x "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3" 2>/dev/null || true
+[ -f "$BIN_DIR/go-mp3" ] && chmod +x "$BIN_DIR/go-mp3" 2>/dev/null || true
 cp "$BIN_DIR/music_menu.sh" "$HOME/music_menu.sh" 2>/dev/null || true
 
-# 7. Đảm bảo PATH có BIN_DIR, ghi vào .bashrc để đóng mở lại Termux vẫn dùng được
 if ! echo "$PATH" | tr ':' '\n' | grep -qx "$BIN_DIR"; then
-  log_info "Thêm $BIN_DIR vào PATH trong ~/.bashrc"
+  log_info "Thêm $BIN_DIR vào PATH trong ~/.bashrc / Adding $BIN_DIR to PATH in ~/.bashrc"
   {
     echo ""
-    echo "# nhac - them BIN_DIR vao PATH"
+    echo "# mp3 - them BIN_DIR vao PATH"
     echo "export PATH=\"\$PATH:$BIN_DIR\""
   } >> "$HOME/.bashrc" 2>/dev/null || true
   export PATH="$PATH:$BIN_DIR"
 fi
 
-# 8. Nhắc cấp quyền storage
 if [ ! -d "$HOME/storage" ]; then
-  log_warn "Chưa cấp quyền storage. Chạy: termux-setup-storage"
-  log_info "Nhạc sẽ lưu tạm ở ~/music cho tới khi cấp quyền xong."
+  log_warn "Chưa cấp quyền storage. Chạy: termux-setup-storage / Storage permission not granted yet. Run: termux-setup-storage"
+  log_info "Nhạc sẽ lưu tạm ở ~/music cho tới khi cấp quyền xong. / Music will be saved in ~/music until permission is granted."
 fi
 mkdir -p "$HOME/storage/music" "$HOME/music" 2>/dev/null || true
 
-# 9. Kiểm tra cài đặt xong
 echo ""
-if command -v nhac >/dev/null 2>&1; then
-  log_ok "Đã cài xong, gõ nhac để dùng"
-  echo "  Lệnh: $(command -v nhac)"
-  nhac --version 2>/dev/null || true
-  echo "  Gỡ lệnh: go-nhac  hoặc  nhac --uninstall"
-  echo "  Nhạc lưu ở: ${HOME}/storage/music (hoặc ~/music nếu chưa cấp quyền)"
+if command -v mp3 >/dev/null 2>&1; then
+  log_ok "Đã cài xong, gõ mp3 để dùng / Installed, type mp3 to use it"
+  echo "  Lệnh / Command: $(command -v mp3)"
+  mp3 --version 2>/dev/null || true
+  echo "  Lần đầu mở mp3 sẽ hỏi ngôn ngữ: Tiếng Việt / English. / The first time you open mp3 it will ask for your language: Vietnamese / English."
+  echo "  Gỡ lệnh / Uninstall: go-mp3  hoặc / or  mp3 --uninstall"
+  echo "  Nhạc lưu ở / Music saved in: ${HOME}/storage/music (hoặc / or ~/music nếu chưa cấp quyền / if permission is not granted)"
+  echo "  Landing page: https://khahdihdz.github.io/music-termux/"
 else
-  log_err "Cài xong nhưng chưa tìm thấy lệnh nhac trong PATH."
-  echo "  File đã có ở: $BIN_DIR/nhac"
-  echo "  Thử đóng mở lại Termux, rồi gõ: nhac"
-  echo "  Hoặc chạy tạm: $BIN_DIR/nhac"
+  log_err "Cài xong nhưng chưa tìm thấy lệnh mp3 trong PATH. / Installed, but the mp3 command was not found in PATH."
+  echo "  File đã có ở / File is at: $BIN_DIR/mp3"
+  echo "  Thử đóng mở lại Termux, rồi gõ: mp3 / Try closing and reopening Termux, then type: mp3"
+  echo "  Hoặc chạy tạm / Or run temporarily: $BIN_DIR/mp3"
   exit 1
 fi

@@ -1,24 +1,33 @@
 #!/usr/bin/env bash
-# nhac - Menu Termux tải nhạc MP3 từ YouTube, Zing MP3, NhacCuaTui, SoundCloud
+# mp3 - Menu Termux tải nhạc MP3 từ YouTube, Zing MP3, NhacCuaTui, SoundCloud
+# MP3 - Termux menu to download MP3 from YouTube, Zing MP3, NhacCuaTui, SoundCloud
 # Repo: khahdihdz/music-termux
-# Chạy bằng lệnh ngắn: nhac (sau khi cài bằng install.sh)
-# Không root. Chỉ cần yt-dlp + ffmpeg + python3.
+# Chạy bằng lệnh ngắn: mp3 (sau khi cài bằng install.sh)
+# Run with the short command: mp3 (after installing with install.sh)
+# Không root. Chỉ cần yt-dlp + ffmpeg + python3. / No root. Only yt-dlp + ffmpeg + python3.
 set -o pipefail
 
-APP_NAME="nhac"
-APP_VERSION="1.0.0"
+APP_NAME="mp3"
+APP_VERSION="1.1.0"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 
 # Thư mục nhạc: ưu tiên ~/storage/music (cần termux-setup-storage), fallback ~/music
+# Music folder: prefer ~/storage/music (needs termux-setup-storage), fallback ~/music
 if [ -d "$HOME/storage" ]; then
   MUSIC_DIR="$HOME/storage/music"
 else
   MUSIC_DIR="$HOME/music"
 fi
-CONFIG_DIR="$HOME/.config/nhac"
+CONFIG_DIR="$HOME/.config/mp3"
 CONFIG_FILE="$CONFIG_DIR/config"
+OLD_CONFIG_DIR="$HOME/.config/nhac"
+OLD_CONFIG_FILE="$OLD_CONFIG_DIR/config"
 DEFAULT_QUALITY="320K"
+
+# Ngôn ngữ / Language: vi (mặc định) hoặc en. Hỏi lần đầu chạy.
+LANG="vi"
+QUALITY="$DEFAULT_QUALITY"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -31,80 +40,121 @@ log_err()  { printf "${RED}[✗] %s${NC}\n" "$*"; }
 log_info() { printf "${CYAN}[i] %s${NC}\n" "$*"; }
 log_warn() { printf "${YELLOW}[!] %s${NC}\n" "$*"; }
 
+# _ "Tiếng Việt" "English" — in đúng ngôn ngữ đã chọn
+# _ "Vietnamese" "English" — print in the selected language
+_() {
+  if [ "$LANG" = "en" ]; then printf "%s" "$2"; else printf "%s" "$1"; fi
+}
+
 pause() {
   echo ""
-  read -r -p "Nhấn Enter để quay lại menu..." _dummy
+  read -r -p "$(_ "Nhấn Enter để quay lại menu..." "Press Enter to return to the menu...") " _dummy
+}
+
+save_config() {
+  mkdir -p "$CONFIG_DIR" 2>/dev/null
+  printf "LANG=%s\nQUALITY=%s\n" "$LANG" "$QUALITY" > "$CONFIG_FILE"
+}
+
+load_config() {
+  mkdir -p "$CONFIG_DIR" "$MUSIC_DIR" 2>/dev/null
+  # Migrate từ lệnh cũ nhac / Migrate from the old nhac command
+  if [ ! -f "$CONFIG_FILE" ] && [ -f "$OLD_CONFIG_FILE" ]; then
+    cp "$OLD_CONFIG_FILE" "$CONFIG_FILE" 2>/dev/null || true
+  fi
+  if [ -f "$CONFIG_FILE" ]; then
+    local v
+    v="$(grep -E '^LANG=' "$CONFIG_FILE" 2>/dev/null | cut -d= -f2 | head -n1)"
+    case "$v" in
+      vi|en) LANG="$v" ;;
+    esac
+    v="$(grep -E '^QUALITY=' "$CONFIG_FILE" 2>/dev/null | cut -d= -f2 | head -n1)"
+    [ -n "$v" ] && QUALITY="$v"
+  fi
+}
+
+ask_language() {
+  echo ""
+  echo "Chọn ngôn ngữ / Choose language:"
+  echo "1. Tiếng Việt"
+  echo "2. English"
+  local c=""
+  while true; do
+    read -r -p "Chọn [1-2] / Choose [1-2]: " c
+    case "$c" in
+      1|vi) LANG="vi"; break ;;
+      2|en) LANG="en"; break ;;
+      "") LANG="vi"; break ;;
+      *) echo "1 = Tiếng Việt, 2 = English" ;;
+    esac
+  done
+  save_config
+  log_ok "$(_ "Đã đặt ngôn ngữ: Tiếng Việt" "Language set: English")"
+}
+
+ensure_language() {
+  load_config
+  if [ ! -f "$CONFIG_FILE" ] || ! grep -qE '^LANG=(vi|en)$' "$CONFIG_FILE" 2>/dev/null; then
+    ask_language
+  fi
 }
 
 ensure_dirs() {
   mkdir -p "$MUSIC_DIR" "$CONFIG_DIR" 2>/dev/null
-  if [ ! -f "$CONFIG_FILE" ]; then
-    printf "QUALITY=%s\n" "$DEFAULT_QUALITY" > "$CONFIG_FILE"
-  fi
 }
 
-get_quality() {
-  local q=""
-  if [ -f "$CONFIG_FILE" ]; then
-    q="$(grep -E '^QUALITY=' "$CONFIG_FILE" 2>/dev/null | cut -d= -f2 | head -n1)"
-  fi
-  if [ -z "$q" ]; then q="$DEFAULT_QUALITY"; fi
-  printf "%s" "$q"
-}
+get_quality() { printf "%s" "$QUALITY"; }
 
 set_quality() {
-  local q="$1"
-  printf "QUALITY=%s\n" "$q" > "$CONFIG_FILE"
-  log_ok "Đã đặt chất lượng mặc định: $q"
+  QUALITY="$1"
+  save_config
+  log_ok "$(_ "Đã đặt chất lượng mặc định: " "Default quality set: ")$QUALITY"
 }
 
 check_deps() {
   local missing=0
   for cmd in yt-dlp ffmpeg python3 curl; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
-      log_err "Thiếu: $cmd"
+      log_err "$(_ "Thiếu: " "Missing: ")$cmd"
       missing=1
     fi
   done
-  if [ "$missing" -eq 1 ]; then
-    return 1
-  fi
+  [ "$missing" -eq 1 ] && return 1
   return 0
 }
 
 install_deps() {
-  log_info "Đang cài đặt phụ thuộc: python, ffmpeg, yt-dlp..."
+  log_info "$(_ "Đang cài đặt phụ thuộc: python, ffmpeg, yt-dlp..." "Installing dependencies: python, ffmpeg, yt-dlp...")"
   if command -v pkg >/dev/null 2>&1; then
     pkg update -y
     pkg install -y python ffmpeg curl
   else
-    log_warn "Không tìm thấy pkg (không phải Termux). Hãy tự cài python3, ffmpeg, curl."
+    log_warn "$(_ "Không tìm thấy pkg (không phải Termux). Hãy tự cài python3, ffmpeg, curl." "pkg not found (not Termux). Please install python3, ffmpeg, curl yourself.")"
   fi
   if command -v pip >/dev/null 2>&1; then
     pip install -U yt-dlp
   elif command -v pip3 >/dev/null 2>&1; then
     pip3 install -U yt-dlp
   else
-    log_err "Không tìm thấy pip. Cài python rồi chạy lại."
+    log_err "$(_ "Không tìm thấy pip. Cài python rồi chạy lại." "pip not found. Install python and try again.")"
     return 1
   fi
   if check_deps; then
-    log_ok "Đã đủ phụ thuộc."
+    log_ok "$(_ "Đã đủ phụ thuộc." "All dependencies are installed.")"
   else
-    log_err "Vẫn thiếu phụ thuộc. Chạy lại mục 8 để xem thiếu gì."
+    log_err "$(_ "Vẫn thiếu phụ thuộc. Chạy lại mục 8 để xem thiếu gì." "Some dependencies are still missing. Open item 8 to see what is missing.")"
     return 1
   fi
 }
 
 # Lệnh yt-dlp chung: chỉ lấy audio, chuyển sang MP3, không giữ video
+# Shared yt-dlp command: audio only, convert to MP3, do not keep video
 download_audio() {
   local url="$1"
-  local quality
-  quality="$(get_quality)"
   ensure_dirs
   yt-dlp \
     -f bestaudio \
-    --extract-audio --audio-format mp3 --audio-quality "$quality" \
+    --extract-audio --audio-format mp3 --audio-quality "$QUALITY" \
     --embed-metadata --embed-thumbnail --add-metadata \
     --force-ipv4 --socket-timeout 30 --retries 3 --no-warnings \
     --no-keep-video \
@@ -114,12 +164,10 @@ download_audio() {
 
 download_playlist() {
   local url="$1"
-  local quality
-  quality="$(get_quality)"
   ensure_dirs
   yt-dlp \
     -f bestaudio \
-    --extract-audio --audio-format mp3 --audio-quality "$quality" \
+    --extract-audio --audio-format mp3 --audio-quality "$QUALITY" \
     --embed-metadata --embed-thumbnail --add-metadata \
     --force-ipv4 --socket-timeout 30 --retries 3 --no-warnings \
     --no-keep-video --yes-playlist --ignore-errors \
@@ -143,46 +191,45 @@ download_link_with_fallback() {
   esac
 
   if [ "$is_playlist" -eq 1 ]; then
-    log_info "Đang tải playlist / album..."
+    log_info "$(_ "Đang tải playlist / album..." "Downloading playlist / album...")"
     if download_playlist "$url"; then
-      log_ok "Tải playlist xong. File lưu ở: $MUSIC_DIR"
+      log_ok "$(_ "Tải playlist xong. File lưu ở: " "Playlist downloaded. Files saved in: ")$MUSIC_DIR"
     else
-      log_err "Tải playlist lỗi một phần hoặc toàn bộ. Các bài lỗi đã bị bỏ qua, bài thành công vẫn ở trong $MUSIC_DIR"
+      log_err "$(_ "Tải playlist lỗi một phần hoặc toàn bộ. Các bài lỗi đã bị bỏ qua, bài thành công vẫn ở trong " "Playlist download partly failed. Failed tracks were skipped, successful tracks are still in ")$MUSIC_DIR"
     fi
     return 0
   fi
 
-  log_info "Đang tải..."
+  log_info "$(_ "Đang tải..." "Downloading...")"
   if download_audio "$url"; then
-    log_ok "Tải xong. File lưu ở: $MUSIC_DIR"
+    log_ok "$(_ "Tải xong. File lưu ở: " "Downloaded. File saved in: ")$MUSIC_DIR"
     return 0
   fi
 
-  log_err "Tải link gốc thất bại."
+  log_err "$(_ "Tải link gốc thất bại." "Failed to download the original link.")"
   if is_zing_nct "$url"; then
     local title=""
     title="$(yt-dlp --no-warnings --get-title "$url" 2>/dev/null | head -n1)"
     if [ -z "$title" ]; then
-      log_err "Không lấy được tên bài từ link Zing MP3 / NhacCuaTui nên không fallback được."
+      log_err "$(_ "Không lấy được tên bài từ link Zing MP3 / NhacCuaTui nên không fallback được." "Could not get the track title from the Zing MP3 / NhacCuaTui link, so fallback is not possible.")"
       return 1
     fi
     echo ""
-    log_warn "Tìm thấy tên bài: $title"
-    log_info "Muốn tìm bản này trên YouTube để tải thay không?"
-    read -r -p "Tìm trên YouTube và tải? [y/N]: " ans
+    log_warn "$(_ "Tìm thấy tên bài: " "Found track title: ")$title"
+    read -r -p "$(_ "Tìm trên YouTube và tải? [y/N]: " "Search on YouTube and download? [y/N]: ")" ans
     case "$ans" in
       y|Y)
-        log_info "Đang tìm trên YouTube: $title"
+        log_info "$(_ "Đang tìm trên YouTube: " "Searching on YouTube: ")$title"
         if download_audio "ytsearch1:$title"; then
-          log_ok "Tải bản YouTube xong. File lưu ở: $MUSIC_DIR"
+          log_ok "$(_ "Tải bản YouTube xong. File lưu ở: " "YouTube version downloaded. File saved in: ")$MUSIC_DIR"
           return 0
         else
-          log_err "Tải bản YouTube cũng thất bại."
+          log_err "$(_ "Tải bản YouTube cũng thất bại." "Downloading the YouTube version also failed.")"
           return 1
         fi
         ;;
       *)
-        log_info "Đã hủy fallback."
+        log_info "$(_ "Đã hủy fallback." "Fallback cancelled.")"
         return 1
         ;;
     esac
@@ -192,10 +239,10 @@ download_link_with_fallback() {
 
 menu_download_link() {
   echo ""
-  log_info "Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud / YouTube)"
-  read -r -p "Dán link vào đây: " url
+  log_info "$(_ "Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud / YouTube)" "Download music by link (Zing MP3 / NhacCuaTui / SoundCloud / YouTube)")"
+  read -r -p "$(_ "Dán link vào đây: " "Paste the link here: ")" url
   if [ -z "$url" ]; then
-    log_err "Link rỗng."
+    log_err "$(_ "Link rỗng." "Link is empty.")"
     return 0
   fi
   download_link_with_fallback "$url"
@@ -203,69 +250,68 @@ menu_download_link() {
 
 menu_download_youtube() {
   echo ""
-  log_info "Tải nhạc từ YouTube theo link video / Shorts (tự chuyển sang MP3, không lưu video)"
-  read -r -p "Dán link YouTube vào đây: " url
+  log_info "$(_ "Tải nhạc từ YouTube theo link video / Shorts (tự chuyển sang MP3, không lưu video)" "Download music from YouTube by video / Shorts link (auto-converts to MP3, no video saved)")"
+  read -r -p "$(_ "Dán link YouTube vào đây: " "Paste the YouTube link here: ")" url
   if [ -z "$url" ]; then
-    log_err "Link rỗng."
+    log_err "$(_ "Link rỗng." "Link is empty.")"
     return 0
   fi
   case "$url" in
     *youtube.com*|*youtu.be*|*music.youtube.com*) ;;
     *)
-      log_warn "Link này không giống link YouTube, vẫn thử tải."
+      log_warn "$(_ "Link này không giống link YouTube, vẫn thử tải." "This does not look like a YouTube link, trying anyway.")"
       ;;
   esac
-  log_info "Đang tải audio từ YouTube..."
+  log_info "$(_ "Đang tải audio từ YouTube..." "Downloading audio from YouTube...")"
   if download_audio "$url"; then
-    log_ok "Tải xong. File MP3 lưu ở: $MUSIC_DIR"
+    log_ok "$(_ "Tải xong. File MP3 lưu ở: " "Downloaded. MP3 file saved in: ")$MUSIC_DIR"
   else
-    log_err "Tải thất bại. Kiểm tra lại link, video có đang live không, hoặc mạng có ổn không."
+    log_err "$(_ "Tải thất bại. Kiểm tra lại link, video có đang live không, hoặc mạng có ổn không." "Download failed. Check the link, whether the video is live, or your network.")"
   fi
 }
 
 menu_search_youtube() {
   echo ""
-  log_info "Tìm kiếm nhạc trên YouTube và tải"
-  read -r -p "Nhập tên bài + ca sĩ (VD: See Tình Hoàng Thùy Linh): " query
+  log_info "$(_ "Tìm kiếm nhạc trên YouTube và tải" "Search music on YouTube and download")"
+  read -r -p "$(_ "Nhập tên bài + ca sĩ (VD: See Tình Hoàng Thùy Linh): " "Enter track + artist (e.g. See Tinh Hoang Thuy Linh): ")" query
   if [ -z "$query" ]; then
-    log_err "Tên bài rỗng."
+    log_err "$(_ "Tên bài rỗng." "Track name is empty.")"
     return 0
   fi
   if ! command -v yt-dlp >/dev/null 2>&1; then
-    log_err "Chưa có yt-dlp. Vào mục 8 để cài đặt."
+    log_err "$(_ "Chưa có yt-dlp. Vào mục 8 để cài đặt." "yt-dlp is not installed. Open item 8 to install it.")"
     return 0
   fi
-  log_info "Đang tìm trên YouTube: $query"
+  log_info "$(_ "Đang tìm trên YouTube: " "Searching on YouTube: ")$query"
   local tmp
   tmp="$(mktemp)"
-  # Một lần gọi duy nhất, mỗi dòng: id|title|duration|channel
   yt-dlp --flat-playlist --no-warnings \
     --print "%(id)s|%(title)s|%(duration_string)s|%(channel)s" \
     "ytsearch10:$query" > "$tmp" 2>/dev/null
   if [ ! -s "$tmp" ]; then
-    log_err "Không tìm thấy kết quả. Thử tên khác hoặc kiểm tra mạng."
+    log_err "$(_ "Không tìm thấy kết quả. Thử tên khác hoặc kiểm tra mạng." "No results found. Try another name or check your network.")"
     rm -f "$tmp"
     return 0
   fi
   echo ""
-  echo "Kết quả tìm kiếm:"
+  echo "$(_ "Kết quả tìm kiếm:" "Search results:")"
   local i=0
   local ids=()
   while IFS='|' read -r vid vtitle vdur vchan; do
     [ -z "$vid" ] && continue
     i=$((i + 1))
     ids+=("$vid")
-    printf "%2d. %s\n    Kênh: %s | Thời lượng: %s | ID: %s\n" "$i" "$vtitle" "$vchan" "$vdur" "$vid"
+    printf "%2d. %s\n    %s: %s | %s: %s | ID: %s\n" "$i" "$vtitle" "$(_ "Kênh" "Channel")" "$vchan" "$(_ "Thời lượng" "Duration")" "$vdur" "$vid"
   done < "$tmp"
   rm -f "$tmp"
   if [ "$i" -eq 0 ]; then
-    log_err "Không có kết quả hợp lệ."
+    log_err "$(_ "Không có kết quả hợp lệ." "No valid results.")"
     return 0
   fi
   echo ""
-  read -r -p "Chọn số để tải (VD: 1 3, hoặc all để tải hết, 0 để hủy): " choice
+  read -r -p "$(_ "Chọn số để tải (VD: 1 3, hoặc all để tải hết, 0 để hủy): " "Choose numbers to download (e.g. 1 3, or all to download all, 0 to cancel): ")" choice
   if [ "$choice" = "0" ] || [ -z "$choice" ]; then
-    log_info "Đã hủy."
+    log_info "$(_ "Đã hủy." "Cancelled.")"
     return 0
   fi
   local ok=0 fail=0
@@ -276,10 +322,10 @@ menu_search_youtube() {
   else
     for n in $choice; do
       case "$n" in
-        ''|*[!0-9]*) log_warn "Bỏ qua lựa chọn không hợp lệ: $n"; continue ;;
+        ''|*[!0-9]*) log_warn "$(_ "Bỏ qua lựa chọn không hợp lệ: " "Skipping invalid choice: ")$n"; continue ;;
       esac
       if [ "$n" -lt 1 ] || [ "$n" -gt "${#ids[@]}" ]; then
-        log_warn "Bỏ qua số ngoài danh sách: $n"
+        log_warn "$(_ "Bỏ qua số ngoài danh sách: " "Skipping out-of-range number: ")$n"
         continue
       fi
       local vid="${ids[$((n - 1))]}"
@@ -287,41 +333,41 @@ menu_search_youtube() {
     done
   fi
   echo ""
-  log_ok "Tải xong: thành công $ok, thất bại $fail. File lưu ở: $MUSIC_DIR"
+  log_ok "$(_ "Tải xong: thành công " "Downloaded: succeeded ")$ok$(_ ", thất bại " ", failed ")$fail$(_ ". File lưu ở: " ". Files saved in: ")$MUSIC_DIR"
 }
 
 menu_download_playlist() {
   echo ""
-  log_info "Tải playlist YouTube / album Zing MP3 / NhacCuaTui theo link"
-  read -r -p "Dán link playlist / album vào đây: " url
+  log_info "$(_ "Tải playlist YouTube / album Zing MP3 / NhacCuaTui theo link" "Download a YouTube playlist / Zing MP3 / NhacCuaTui album by link")"
+  read -r -p "$(_ "Dán link playlist / album vào đây: " "Paste the playlist / album link here: ")" url
   if [ -z "$url" ]; then
-    log_err "Link rỗng."
+    log_err "$(_ "Link rỗng." "Link is empty.")"
     return 0
   fi
-  log_info "Đang tải playlist, bài lỗi sẽ bị bỏ qua và tiếp tục bài sau..."
+  log_info "$(_ "Đang tải playlist, bài lỗi sẽ bị bỏ qua và tiếp tục bài sau..." "Downloading playlist, failed tracks will be skipped and the next track will continue...")"
   if download_playlist "$url"; then
-    log_ok "Tải playlist xong. File lưu ở: $MUSIC_DIR"
+    log_ok "$(_ "Tải playlist xong. File lưu ở: " "Playlist downloaded. Files saved in: ")$MUSIC_DIR"
   else
-    log_warn "Tải playlist xong một phần (có bài lỗi đã bị bỏ qua). Bài thành công vẫn ở trong $MUSIC_DIR"
+    log_warn "$(_ "Tải playlist xong một phần (có bài lỗi đã bị bỏ qua). Bài thành công vẫn ở trong " "Playlist partly downloaded (failed tracks were skipped). Successful tracks are still in ")$MUSIC_DIR"
   fi
 }
 
 menu_quality() {
   echo ""
-  echo "Chất lượng MP3 hiện tại: $(get_quality)"
-  echo "1. 128K (nhẹ, tiết kiệm dung lượng)"
+  echo "$(_ "Chất lượng MP3 hiện tại: " "Current MP3 quality: ")$(get_quality)"
+  echo "1. 128K $(_ "(nhẹ, tiết kiệm dung lượng)" "(light, saves space)")"
   echo "2. 192K"
-  echo "3. 320K (mặc định, chất lượng cao)"
-  echo "4. 0 - tốt nhất có thể"
-  echo "0. Quay lại"
-  read -r -p "Chọn [0-4]: " c
+  echo "3. 320K $(_ "(mặc định, chất lượng cao)" "(default, high quality)")"
+  echo "4. 0 - $(_ "tốt nhất có thể" "best available")"
+  echo "0. $(_ "Quay lại" "Back")"
+  read -r -p "$(_ "Chọn [0-4]: " "Choose [0-4]: ")" c
   case "$c" in
     1) set_quality "128K" ;;
     2) set_quality "192K" ;;
     3) set_quality "320K" ;;
     4) set_quality "0" ;;
     0) return 0 ;;
-    *) log_err "Lựa chọn không hợp lệ." ;;
+    *) log_err "$(_ "Lựa chọn không hợp lệ." "Invalid choice.")" ;;
   esac
 }
 
@@ -330,8 +376,8 @@ menu_list_music() {
   ensure_dirs
   local count
   count="$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l)"
-  echo "Thư mục nhạc: $MUSIC_DIR"
-  echo "Số file MP3: $count"
+  echo "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
+  echo "$(_ "Số file MP3: " "Number of MP3 files: ")$count"
   if [ "$count" -gt 0 ]; then
     du -sh "$MUSIC_DIR" 2>/dev/null
     echo ""
@@ -339,65 +385,72 @@ menu_list_music() {
       printf "%8s  %s\n" "$(numfmt --to=iec "$size" 2>/dev/null || echo "${size}B")" "$(basename "$path")"
     done
     if [ "$count" -gt 50 ]; then
-      echo "... và $((count - 50)) file khác"
+      echo "... $(_ "và " "and ")$((count - 50)) $(_ "file khác" "more files")"
     fi
   else
-    log_info "Chưa có file MP3 nào. Tải nhạc ở mục 1, 2 hoặc 3."
+    log_info "$(_ "Chưa có file MP3 nào. Tải nhạc ở mục 1, 2 hoặc 3." "No MP3 files yet. Download music in item 1, 2 or 3.")"
   fi
 }
 
 menu_open_dir() {
   ensure_dirs
-  log_info "Thư mục nhạc: $MUSIC_DIR"
+  log_info "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
   if command -v termux-open >/dev/null 2>&1; then
-    termux-open "$MUSIC_DIR" 2>/dev/null && log_ok "Đã mở thư mục nhạc."
+    termux-open "$MUSIC_DIR" 2>/dev/null && log_ok "$(_ "Đã mở thư mục nhạc." "Opened the music folder.")"
   else
-    echo "Mở bằng trình quản lý file của máy, tới đường dẫn trên."
-    echo "Hoặc trong Termux gõ: cd \"$MUSIC_DIR\" && ls -lh"
+    echo "$(_ "Mở bằng trình quản lý file của máy, tới đường dẫn trên." "Open it with your file manager, at the path above.")"
+    echo "$(_ "Hoặc trong Termux gõ: " "Or in Termux run: ")cd \"$MUSIC_DIR\" && ls -lh"
   fi
 }
 
 menu_deps() {
   echo ""
-  echo "1. Kiểm tra phụ thuộc"
-  echo "2. Cài đặt / cập nhật yt-dlp và ffmpeg"
-  echo "0. Quay lại"
-  read -r -p "Chọn [0-2]: " c
+  echo "1. $(_ "Kiểm tra phụ thuộc" "Check dependencies")"
+  echo "2. $(_ "Cài đặt / cập nhật yt-dlp và ffmpeg" "Install / update yt-dlp and ffmpeg")"
+  echo "0. $(_ "Quay lại" "Back")"
+  read -r -p "$(_ "Chọn [0-2]: " "Choose [0-2]: ")" c
   case "$c" in
     1)
       if check_deps; then
-        log_ok "Đã đủ: yt-dlp, ffmpeg, python3, curl."
+        log_ok "$(_ "Đã đủ: yt-dlp, ffmpeg, python3, curl." "All set: yt-dlp, ffmpeg, python3, curl.")"
         yt-dlp --version 2>/dev/null
         ffmpeg -version 2>/dev/null | head -n1
       else
-        log_warn "Thiếu phụ thuộc, chọn 2 để cài."
+        log_warn "$(_ "Thiếu phụ thuộc, chọn 2 để cài." "Some dependencies are missing, choose 2 to install.")"
       fi
       ;;
     2) install_deps ;;
     0) return 0 ;;
-    *) log_err "Lựa chọn không hợp lệ." ;;
+    *) log_err "$(_ "Lựa chọn không hợp lệ." "Invalid choice.")" ;;
   esac
+}
+
+menu_change_language() {
+  echo ""
+  echo "$(_ "Ngôn ngữ hiện tại: " "Current language: ")$LANG"
+  ask_language
 }
 
 menu_uninstall() {
   echo ""
-  log_warn "Gỡ lệnh nhac sẽ xóa lệnh khỏi máy, không xóa nhạc đã tải."
-  read -r -p "Bạn có chắc muốn gỡ lệnh nhac? [y/N]: " ans
+  log_warn "$(_ "Gỡ lệnh mp3 sẽ xóa lệnh khỏi máy, không xóa nhạc đã tải." "Uninstalling the mp3 command will remove the command from your device, not your downloaded music.")"
+  read -r -p "$(_ "Bạn có chắc muốn gỡ lệnh mp3? [y/N]: " "Are you sure you want to uninstall the mp3 command? [y/N]: ")" ans
   case "$ans" in
     y|Y) ;;
-    *) log_info "Đã hủy gỡ cài đặt."; return 0 ;;
+    *) log_info "$(_ "Đã hủy gỡ cài đặt." "Uninstall cancelled.")"; return 0 ;;
   esac
-  if [ -x "$PREFIX/bin/go-nhac" ]; then
+  if [ -x "$PREFIX/bin/go-mp3" ]; then
+    exec "$PREFIX/bin/go-mp3"
+  elif [ -x "$PREFIX/bin/go-nhac" ]; then
     exec "$PREFIX/bin/go-nhac"
-  elif [ -x "$HOME/go-nhac" ]; then
-    exec "$HOME/go-nhac"
+  elif [ -x "$HOME/go-mp3" ]; then
+    exec "$HOME/go-mp3"
   else
-    # Fallback nếu không có file go-nhac: tự xóa lệnh
-    rm -f "$PREFIX/bin/nhac" "$PREFIX/bin/music_menu.sh" "$PREFIX/bin/go-nhac" "$HOME/music_menu.sh" 2>/dev/null
-    if command -v nhac >/dev/null 2>&1; then
-      log_err "Chưa gỡ hết, vẫn còn lệnh nhac ở: $(command -v nhac)"
+    rm -f "$PREFIX/bin/mp3" "$PREFIX/bin/nhac" "$PREFIX/bin/music_menu.sh" "$PREFIX/bin/go-mp3" "$PREFIX/bin/go-nhac" "$HOME/music_menu.sh" 2>/dev/null
+    if command -v mp3 >/dev/null 2>&1; then
+      log_err "$(_ "Chưa gỡ hết, vẫn còn lệnh mp3 ở: " "Not fully uninstalled, mp3 is still at: ")$(command -v mp3)"
     else
-      log_ok "Đã gỡ xong lệnh nhac."
+      log_ok "$(_ "Đã gỡ xong lệnh mp3." "mp3 command uninstalled.")"
     fi
   fi
 }
@@ -405,50 +458,65 @@ menu_uninstall() {
 show_menu() {
   clear
   echo "=============================="
-  echo "  NHAC - Tải nhạc MP3 Termux"
-  echo "  v$APP_VERSION | $REPO"
+  echo "  MP3 - $(_ "Tải nhạc MP3 Termux" "Download MP3 on Termux")"
+  echo "  v$APP_VERSION | $REPO | $LANG"
   echo "=============================="
-  echo "Nhạc lưu ở: $MUSIC_DIR"
-  echo "Chất lượng: $(get_quality)"
+  echo "$(_ "Nhạc lưu ở: " "Music saved in: ")$MUSIC_DIR"
+  echo "$(_ "Chất lượng: " "Quality: ")$(get_quality)"
   echo ""
-  echo "1. Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud)"
-  echo "2. Tải nhạc từ YouTube theo link video / Shorts"
-  echo "3. Tìm kiếm nhạc trên YouTube và tải"
-  echo "4. Tải playlist YouTube / album theo link"
-  echo "5. Chọn chất lượng MP3 mặc định"
-  echo "6. Xem danh sách nhạc đã tải"
-  echo "7. Mở thư mục nhạc đã tải"
-  echo "8. Kiểm tra / cài đặt / cập nhật yt-dlp và ffmpeg"
-  echo "9. Gỡ cài đặt lệnh nhac"
-  echo "10. Thoát"
+  echo "1. $(_ "Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud)" "Download music by link (Zing MP3 / NhacCuaTui / SoundCloud)")"
+  echo "2. $(_ "Tải nhạc từ YouTube theo link video / Shorts" "Download music from YouTube by video / Shorts link")"
+  echo "3. $(_ "Tìm kiếm nhạc trên YouTube và tải" "Search music on YouTube and download")"
+  echo "4. $(_ "Tải playlist YouTube / album theo link" "Download a YouTube playlist / album by link")"
+  echo "5. $(_ "Chọn chất lượng MP3 mặc định" "Choose default MP3 quality")"
+  echo "6. $(_ "Xem danh sách nhạc đã tải" "View downloaded music")"
+  echo "7. $(_ "Mở thư mục nhạc đã tải" "Open the downloaded music folder")"
+  echo "8. $(_ "Kiểm tra / cài đặt / cập nhật yt-dlp và ffmpeg" "Check / install / update yt-dlp and ffmpeg")"
+  echo "9. $(_ "Đổi ngôn ngữ / Change language" "Change language / Đổi ngôn ngữ")"
+  echo "10. $(_ "Gỡ cài đặt lệnh mp3" "Uninstall the mp3 command")"
+  echo "11. $(_ "Thoát" "Exit")"
   echo ""
 }
 
 print_help() {
-  echo "nhac v$APP_VERSION - Tải nhạc MP3 trên Termux"
+  echo "mp3 v$APP_VERSION - Tải nhạc MP3 trên Termux / Download MP3 on Termux"
   echo ""
-  echo "Cách dùng:"
-  echo "  nhac                  Mở menu"
-  echo "  nhac --help           Hiện trợ giúp này"
-  echo "  nhac --version        Hiện phiên bản"
-  echo "  nhac --uninstall      Gỡ lệnh nhac"
-  echo "  nhac <link>           Tải ngay 1 link (YouTube / Zing MP3 / NhacCuaTui)"
+  echo "Cách dùng / Usage:"
+  echo "  mp3                  Mở menu / Open the menu"
+  echo "  mp3 --help           Hiện trợ giúp này / Show this help"
+  echo "  mp3 --version        Hiện phiên bản / Show version"
+  echo "  mp3 --uninstall      Gỡ lệnh mp3 / Uninstall the mp3 command"
+  echo "  mp3 --lang vi        Đặt ngôn ngữ Tiếng Việt / Set Vietnamese"
+  echo "  mp3 --lang en        Đặt ngôn ngữ English / Set English"
+  echo "  mp3 <link>           Tải ngay 1 link (YouTube / Zing MP3 / NhacCuaTui) / Download 1 link now"
   echo ""
-  echo "Nhạc lưu ở: $MUSIC_DIR"
+  echo "Nhạc lưu ở / Music saved in: $MUSIC_DIR"
   echo "Repo: https://github.com/$REPO"
+  echo "Landing page: https://khahdihdz.github.io/music-termux/"
 }
 
 main() {
-  ensure_dirs
-
-  # Lệnh trực tiếp, không mở menu
+  # --help / --version: không hỏi ngôn ngữ, hiện song ngữ luôn
   case "${1:-}" in
     --help|-h) print_help; exit 0 ;;
-    --version|-v) echo "nhac v$APP_VERSION"; exit 0 ;;
+    --version|-v) echo "mp3 v$APP_VERSION"; exit 0 ;;
+  esac
+
+  ensure_language
+  ensure_dirs
+
+  # Lệnh trực tiếp, không mở menu / Direct commands, no menu
+  case "${1:-}" in
     --uninstall) menu_uninstall; exit 0 ;;
+    --lang)
+      case "${2:-}" in
+        vi|en) LANG="$2"; save_config; log_ok "$(_ "Đã đặt ngôn ngữ: Tiếng Việt" "Language set: English")"; exit 0 ;;
+        *) log_err "mp3 --lang vi | mp3 --lang en"; exit 1 ;;
+      esac
+      ;;
     http*|*youtube.com*|*youtu.be*|*zingmp3*|*nhaccuatui*|*soundcloud.com*)
       if ! check_deps; then
-        log_err "Thiếu yt-dlp hoặc ffmpeg. Chạy: nhac rồi chọn mục 8 để cài."
+        log_err "$(_ "Thiếu yt-dlp hoặc ffmpeg. Chạy: mp3 rồi chọn mục 8 để cài." "Missing yt-dlp or ffmpeg. Run: mp3, then choose item 8 to install.")"
         exit 1
       fi
       download_link_with_fallback "$1"
@@ -459,13 +527,13 @@ main() {
   esac
 
   if ! check_deps; then
-    log_warn "Chưa đủ phụ thuộc (yt-dlp / ffmpeg). Vào mục 8 để cài đặt."
+    log_warn "$(_ "Chưa đủ phụ thuộc (yt-dlp / ffmpeg). Vào mục 8 để cài đặt." "Some dependencies are missing (yt-dlp / ffmpeg). Open item 8 to install them.")"
     echo ""
   fi
 
   while true; do
     show_menu
-    read -r -p "Chọn [1-10]: " choice
+    read -r -p "$(_ "Chọn [1-11]: " "Choose [1-11]: ")" choice
     case "$choice" in
       1) menu_download_link; pause ;;
       2) menu_download_youtube; pause ;;
@@ -475,9 +543,10 @@ main() {
       6) menu_list_music; pause ;;
       7) menu_open_dir; pause ;;
       8) menu_deps; pause ;;
-      9) menu_uninstall; pause ;;
-      10) log_info "Tạm biệt VXNQR."; exit 0 ;;
-      *) log_err "Lựa chọn không hợp lệ, chọn 1-10."; sleep 1 ;;
+      9) menu_change_language; pause ;;
+      10) menu_uninstall; pause ;;
+      11) log_info "$(_ "Tạm biệt." "Goodbye.")"; exit 0 ;;
+      *) log_err "$(_ "Lựa chọn không hợp lệ, chọn 1-11." "Invalid choice, choose 1-11.")"; sleep 1 ;;
     esac
   done
 }
