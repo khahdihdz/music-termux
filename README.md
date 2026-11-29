@@ -71,8 +71,18 @@ mp3 --version        # Phiên bản
 mp3 --uninstall      # Gỡ lệnh mp3
 mp3 --lang vi        # Đặt ngôn ngữ Tiếng Việt
 mp3 --lang en        # Đặt ngôn ngữ English
+mp3 --check-update   # Kiểm tra phiên bản mới
+mp3 --update         # Cập nhật lên bản mới nhất
 mp3 <link>           # Tải ngay 1 link, không mở menu
 ```
+
+### Tự động kiểm tra & cập nhật / Auto-check & update
+
+- Mỗi lần mở menu `mp3`, script tự kiểm tra phiên bản mới trên GitHub, tối đa 1 lần/ngày. Không có mạng thì bỏ qua lặng lẽ, không làm phiền.
+- Có bản mới sẽ hỏi `Cập nhật ngay? [y/N]` — chỉ cập nhật khi bạn gõ `y`, không tự cập nhật lén.
+- Kiểm tra tay bất cứ lúc nào: mục **10. Kiểm tra & cập nhật phiên bản mới** trong menu, hoặc chạy `mp3 --check-update` / `mp3 --update`.
+- Cập nhật chạy lại `install.sh` mới nhất: tải lại `music_menu.sh`, `mp3`, `go-mp3`, cập nhật yt-dlp, giữ nguyên nhạc đã tải và ngôn ngữ / chất lượng đã chọn.
+- Phiên bản mới nhất luôn ở file `VERSION` trong repo.
 
 Menu:
 
@@ -85,8 +95,9 @@ Menu:
 7. Mở thư mục nhạc đã tải
 8. Kiểm tra / cài đặt / cập nhật yt-dlp và ffmpeg
 9. Đổi ngôn ngữ / Change language
-10. Gỡ cài đặt lệnh mp3
-11. Thoát
+10. Kiểm tra & cập nhật phiên bản mới
+11. Gỡ cài đặt lệnh mp3
+12. Thoát
 
 ### Tính năng
 
@@ -160,8 +171,18 @@ mp3 --version        # Version
 mp3 --uninstall      # Uninstall the mp3 command
 mp3 --lang vi        # Set Vietnamese
 mp3 --lang en        # Set English
+mp3 --check-update   # Check for updates
+mp3 --update         # Update to the latest version
 mp3 <link>           # Download 1 link now, without opening the menu
 ```
+
+### Auto-check & update / Tự động kiểm tra & cập nhật
+
+- Every time you open the `mp3` menu, the script auto-checks GitHub for a new version, at most once a day. Offline, it silently skips the check.
+- If a new version is available, it asks `Update now? [y/N]` — it only updates when you type `y`, never silently.
+- Check manually anytime: item **10. Check for & install updates** in the menu, or run `mp3 --check-update` / `mp3 --update`.
+- Updating re-runs the latest `install.sh`: re-downloads `music_menu.sh`, `mp3`, `go-mp3`, updates yt-dlp, and keeps your downloaded music and your chosen language / quality.
+- The latest version is always in the `VERSION` file in the repo.
 
 Menu:
 
@@ -174,8 +195,9 @@ Menu:
 7. Open the downloaded music folder
 8. Check / install / update yt-dlp and ffmpeg
 9. Change language / Đổi ngôn ngữ
-10. Uninstall the mp3 command
-11. Exit
+10. Check for & install updates
+11. Uninstall the mp3 command
+12. Exit
 
 ### Features
 
@@ -196,6 +218,7 @@ Menu:
 - `music_menu.sh` — script menu chính, cũng là lệnh `mp3` / main menu script, also the `mp3` command
 - `install.sh` — cài đặt, tạo lệnh ngắn `mp3` và `go-mp3` / install, creates the short `mp3` and `go-mp3` commands
 - `uninstall.sh` — gỡ cài đặt, cũng là lệnh `go-mp3` / uninstall, also the `go-mp3` command
+- `VERSION` — phiên bản mới nhất, dùng để kiểm tra cập nhật / latest version, used to check for updates
 - `index.html` — landing page chuyên nghiệp, song ngữ VI / EN / professional bilingual landing page (VI / EN)
 - `README.md` — file này / this file
 

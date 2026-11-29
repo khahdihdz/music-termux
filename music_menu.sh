@@ -8,9 +8,13 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.1.0"
+APP_VERSION="1.2.0"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
+VERSION_URL="$RAW_BASE/VERSION"
+# Tự động kiểm tra cập nhật tối đa 1 lần/ngày khi mở menu
+# Auto-check for updates at most once a day when opening the menu
+AUTO_CHECK_INTERVAL=86400
 
 # Thư mục nhạc: ưu tiên ~/storage/music (cần termux-setup-storage), fallback ~/music
 # Music folder: prefer ~/storage/music (needs termux-setup-storage), fallback ~/music
@@ -28,6 +32,7 @@ DEFAULT_QUALITY="320K"
 # Ngôn ngữ / Language: vi (mặc định) hoặc en. Hỏi lần đầu chạy.
 LANG="vi"
 QUALITY="$DEFAULT_QUALITY"
+LAST_CHECK=0
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -53,7 +58,7 @@ pause() {
 
 save_config() {
   mkdir -p "$CONFIG_DIR" 2>/dev/null
-  printf "LANG=%s\nQUALITY=%s\n" "$LANG" "$QUALITY" > "$CONFIG_FILE"
+  printf "LANG=%s\nQUALITY=%s\nLAST_CHECK=%s\n" "$LANG" "$QUALITY" "$LAST_CHECK" > "$CONFIG_FILE"
 }
 
 load_config() {
@@ -70,7 +75,109 @@ load_config() {
     esac
     v="$(grep -E '^QUALITY=' "$CONFIG_FILE" 2>/dev/null | cut -d= -f2 | head -n1)"
     [ -n "$v" ] && QUALITY="$v"
+    v="$(grep -E '^LAST_CHECK=' "$CONFIG_FILE" 2>/dev/null | cut -d= -f2 | head -n1)"
+    case "$v" in
+      ''|*[!0-9]*) LAST_CHECK=0 ;;
+      *) LAST_CHECK="$v" ;;
+    esac
   fi
+}
+
+# --- Tự động kiểm tra & cập nhật / Auto-check & update ---
+# Lấy phiên bản mới nhất từ GitHub: thử file VERSION trước, fallback sang APP_VERSION trong music_menu.sh
+# Get the latest version from GitHub: try the VERSION file first, fall back to APP_VERSION in music_menu.sh
+get_remote_version() {
+  local v=""
+  if command -v curl >/dev/null 2>&1; then
+    v="$(curl -fsSL --max-time 10 "$VERSION_URL" 2>/dev/null | tr -d ' \r\n' | head -n1)"
+    case "$v" in
+      [0-9]*.[0-9]*.[0-9]*) printf "%s" "$v"; return 0 ;;
+    esac
+    v="$(curl -fsSL --max-time 10 "$RAW_BASE/music_menu.sh" 2>/dev/null | grep -E '^APP_VERSION=' | head -n1 | cut -d'"' -f2)"
+    case "$v" in
+      [0-9]*.[0-9]*.[0-9]*) printf "%s" "$v"; return 0 ;;
+    esac
+  fi
+  return 1
+}
+
+# So sánh phiên bản: trả về 0 nếu $2 mới hơn $1
+# Compare versions: return 0 if $2 is newer than $1
+version_is_newer() {
+  local cur="$1" new="$2"
+  [ "$cur" = "$new" ] && return 1
+  local newest
+  newest="$(printf "%s\n%s\n" "$cur" "$new" | sort -V | tail -n1)"
+  [ "$newest" = "$new" ]
+}
+
+mark_checked_now() {
+  LAST_CHECK="$(date +%s 2>/dev/null || echo 0)"
+  save_config
+}
+
+do_update() {
+  local new_ver="$1"
+  log_info "$(_ "Đang cập nhật lên " "Updating to ")$new_ver..."
+  local tmp
+  tmp="$(mktemp)"
+  if ! curl -fsSL "$RAW_BASE/install.sh" -o "$tmp" 2>/dev/null; then
+    log_err "$(_ "Không tải được bản cập nhật. Kiểm tra mạng rồi thử lại." "Could not download the update. Check your network and try again.")"
+    rm -f "$tmp"
+    return 1
+  fi
+  bash "$tmp"
+  local rc=$?
+  rm -f "$tmp"
+  if [ "$rc" -eq 0 ]; then
+    log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver$(_ ". Mở lại bằng: mp3" ". Reopen with: mp3")"
+  else
+    log_err "$(_ "Cập nhật lỗi. Chạy lại: mp3 rồi chọn mục kiểm tra cập nhật." "Update failed. Run mp3 again and choose the check-for-updates item.")"
+  fi
+  return "$rc"
+}
+
+# check_update [auto|manual]
+# auto: chỉ kiểm tra nếu đã quá 1 ngày kể từ lần kiểm tra trước, không mạng thì lặng lẽ bỏ qua
+# manual: luôn kiểm tra, báo rõ kết quả dù không có bản mới hay không có mạng
+check_update() {
+  local mode="${1:-manual}"
+  local now remote_ver
+  now="$(date +%s 2>/dev/null || echo 0)"
+  if [ "$mode" = "auto" ]; then
+    if [ "$((now - LAST_CHECK))" -lt "$AUTO_CHECK_INTERVAL" ]; then
+      return 0
+    fi
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    [ "$mode" = "manual" ] && log_err "$(_ "Chưa có curl nên không kiểm tra được cập nhật." "curl is not installed, so updates cannot be checked.")"
+    return 1
+  fi
+  remote_ver="$(get_remote_version)" || {
+    [ "$mode" = "manual" ] && log_err "$(_ "Không kiểm tra được cập nhật (không có mạng hoặc GitHub chưa phản hồi). Thử lại sau." "Could not check for updates (no network or GitHub did not respond). Try again later.")"
+    return 1
+  }
+  mark_checked_now
+  if version_is_newer "$APP_VERSION" "$remote_ver"; then
+    echo ""
+    log_warn "$(_ "Có phiên bản mới: " "A new version is available: ")$remote_ver $(_ "(bạn đang dùng " "(you are using ")$APP_VERSION)"
+    read -r -p "$(_ "Cập nhật ngay? [y/N]: " "Update now? [y/N]: ")" ans
+    case "$ans" in
+      y|Y) do_update "$remote_ver"; return $? ;;
+      *) log_info "$(_ "Đã bỏ qua cập nhật. Kiểm tra lại ở mục kiểm tra cập nhật." "Update skipped. Check again in the check-for-updates item.")"; return 0 ;;
+    esac
+  else
+    if [ "$mode" = "manual" ]; then
+      log_ok "$(_ "Bạn đang dùng bản mới nhất: " "You are using the latest version: ")$APP_VERSION"
+    fi
+    return 0
+  fi
+}
+
+menu_check_update() {
+  echo ""
+  log_info "$(_ "Đang kiểm tra cập nhật..." "Checking for updates...")"
+  check_update manual
 }
 
 ask_language() {
@@ -473,8 +580,9 @@ show_menu() {
   echo "7. $(_ "Mở thư mục nhạc đã tải" "Open the downloaded music folder")"
   echo "8. $(_ "Kiểm tra / cài đặt / cập nhật yt-dlp và ffmpeg" "Check / install / update yt-dlp and ffmpeg")"
   echo "9. $(_ "Đổi ngôn ngữ / Change language" "Change language / Đổi ngôn ngữ")"
-  echo "10. $(_ "Gỡ cài đặt lệnh mp3" "Uninstall the mp3 command")"
-  echo "11. $(_ "Thoát" "Exit")"
+  echo "10. $(_ "Kiểm tra & cập nhật phiên bản mới" "Check for & install updates")"
+  echo "11. $(_ "Gỡ cài đặt lệnh mp3" "Uninstall the mp3 command")"
+  echo "12. $(_ "Thoát" "Exit")"
   echo ""
 }
 
@@ -488,6 +596,8 @@ print_help() {
   echo "  mp3 --uninstall      Gỡ lệnh mp3 / Uninstall the mp3 command"
   echo "  mp3 --lang vi        Đặt ngôn ngữ Tiếng Việt / Set Vietnamese"
   echo "  mp3 --lang en        Đặt ngôn ngữ English / Set English"
+  echo "  mp3 --check-update   Kiểm tra phiên bản mới / Check for updates"
+  echo "  mp3 --update         Cập nhật lên bản mới nhất / Update to the latest version"
   echo "  mp3 <link>           Tải ngay 1 link (YouTube / Zing MP3 / NhacCuaTui) / Download 1 link now"
   echo ""
   echo "Nhạc lưu ở / Music saved in: $MUSIC_DIR"
@@ -508,6 +618,11 @@ main() {
   # Lệnh trực tiếp, không mở menu / Direct commands, no menu
   case "${1:-}" in
     --uninstall) menu_uninstall; exit 0 ;;
+    --check-update) check_update manual; exit $? ;;
+    --update)
+      remote_ver="$(get_remote_version)" || { log_err "$(_ "Không kiểm tra được cập nhật (không có mạng hoặc GitHub chưa phản hồi). Thử lại sau." "Could not check for updates (no network or GitHub did not respond). Try again later.")"; exit 1; }
+      if version_is_newer "$APP_VERSION" "$remote_ver"; then do_update "$remote_ver"; exit $?; else log_ok "$(_ "Bạn đang dùng bản mới nhất: " "You are using the latest version: ")$APP_VERSION"; exit 0; fi
+      ;;
     --lang)
       case "${2:-}" in
         vi|en) LANG="$2"; save_config; log_ok "$(_ "Đã đặt ngôn ngữ: Tiếng Việt" "Language set: English")"; exit 0 ;;
@@ -531,9 +646,13 @@ main() {
     echo ""
   fi
 
+  # Tự động kiểm tra cập nhật khi mở menu (tối đa 1 lần/ngày, không mạng thì bỏ qua lặng lẽ)
+  # Auto-check for updates when opening the menu (at most once a day, silently skipped offline)
+  check_update auto
+
   while true; do
     show_menu
-    read -r -p "$(_ "Chọn [1-11]: " "Choose [1-11]: ")" choice
+    read -r -p "$(_ "Chọn [1-12]: " "Choose [1-12]: ")" choice
     case "$choice" in
       1) menu_download_link; pause ;;
       2) menu_download_youtube; pause ;;
@@ -544,9 +663,10 @@ main() {
       7) menu_open_dir; pause ;;
       8) menu_deps; pause ;;
       9) menu_change_language; pause ;;
-      10) menu_uninstall; pause ;;
-      11) log_info "$(_ "Tạm biệt." "Goodbye.")"; exit 0 ;;
-      *) log_err "$(_ "Lựa chọn không hợp lệ, chọn 1-11." "Invalid choice, choose 1-11.")"; sleep 1 ;;
+      10) menu_check_update; pause ;;
+      11) menu_uninstall; pause ;;
+      12) log_info "$(_ "Tạm biệt." "Goodbye.")"; exit 0 ;;
+      *) log_err "$(_ "Lựa chọn không hợp lệ, chọn 1-12." "Invalid choice, choose 1-12.")"; sleep 1 ;;
     esac
   done
 }
