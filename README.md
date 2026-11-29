@@ -83,6 +83,8 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 - Mỗi lần mở menu `mp3`, script tự kiểm tra phiên bản mới trên GitHub, tối đa 1 lần/ngày. Không có mạng thì bỏ qua lặng lẽ, không làm phiền.
 - Có bản mới sẽ hỏi `Cập nhật ngay? [y/N]` — chỉ cập nhật khi bạn gõ `y`, không tự cập nhật lén.
 - Cập nhật xong, script tự mở lại bằng bản mới (không quay lại menu cũ). Bản cũ giữ số phiên bản cũ trong bộ nhớ, nên quay lại menu cũ sẽ vẫn hiện số cũ dù file trên đĩa đã mới — đó là lỗi đã sửa ở v1.2.2.
+- **Lỗi `bash: .../usr/bin/mp3: No such file or directory` sau khi cập nhật lên 1.2.7+:** từ v1.2.7, lệnh `mp3` chuyển từ `$PREFIX/bin` sang `$HOME/.local/bin`. Cửa sổ Termux đang mở còn nhớ đường dẫn cũ trong bảng hash của bash, nên gõ `mp3` sẽ báo lỗi dù file mới đã có. Sửa bằng: `hash -r` rồi gõ lại `mp3` (hoặc đóng mở lại Termux). `hash -r` trong script cài đặt chỉ xóa hash của chính script, không xóa được hash của shell đang mở.
+- **Bash `.../usr/bin/mp3: No such file or directory` error after updating to 1.2.7+:** since v1.2.7, the `mp3` command moved from `$PREFIX/bin` to `$HOME/.local/bin`. The open Termux window still remembers the old path in bash's hash table, so typing `mp3` fails even though the new file exists. Fix with: `hash -r` then type `mp3` again (or close and reopen Termux). `hash -r` inside the installer only clears the installer's own hash, not the open shell's.
 - Từ v1.2.7, lệnh `mp3` được cài ở `$HOME/.local/bin` (trong `$HOME`), cập nhật không sinh file ngoài `$HOME`: file tạm dùng `$HOME/.cache/mp3`, `yt-dlp` cài bằng `pip --user` vào `$HOME/.local`, bản cũ ở `$PREFIX/bin` được xóa khi cập nhật. Sau khi cập nhật lên 1.2.7 lần đầu, đóng mở lại Termux một lần để `$HOME/.local/bin` vào PATH (đã thêm vào `~/.bashrc`). Ngoại lệ: `ffmpeg` / `python` cài bằng `pkg` là gói hệ thống, vẫn nằm ở `$PREFIX` vì không cài được vào `$HOME`.
 - Nếu sau cập nhật menu vẫn hiện số cũ, kiểm tra file trên đĩa (không phải menu đang chạy): `grep APP_VERSION $(which mp3)` và `mp3 --version` trong một phiên Termux mới. Nếu file trên đĩa đã mới, chỉ cần thoát hẳn `mp3` rồi mở lại. Nếu file trên đĩa vẫn cũ, GitHub raw đang trả bản cũ do cache — chạy `mp3 --clear-cache` rồi `mp3 --update`. Từ v1.2.4, mọi lần kiểm tra và tải cập nhật đều dùng cache-buster `?cb=<thời gian>` và header `Cache-Control: no-cache`, kiểm tra tay luôn xóa cache phiên bản trước, cập nhật xong kiểm tra file trên đĩa và tải lại 1 lần sau 10 giây nếu vẫn cũ, không im lặng coi như cập nhật xong.
 - Mục 6 (xem danh sách nhạc đã tải) liệt kê tên file + dung lượng, xếp theo dung lượng giảm dần, kể cả file trong thư mục con của playlist. Mục 7 (mở thư mục nhạc) hiện đường dẫn, số file và danh sách `ls -lh`; `termux-open` không mở được thư mục trên Android (nó chỉ mở được file) nên nếu mở thư mục thất bại sẽ báo rõ và hỏi có mở file MP3 mới nhất không.
@@ -251,7 +253,7 @@ Không dùng git, không dùng token, không dùng lệnh `gh`.
 No git, no token, no `gh` command.
 
 1. Vào [github.com/new](https://github.com/new), tạo repo public mới tên `music-termux`, để trống, không tick README, .gitignore, license, bấm **Create repository**.
-2. Trong repo mới, bấm **Add file > Upload files**, kéo thả 5 file `music_menu.sh`, `install.sh`, `uninstall.sh`, `index.html`, `README.md` lên, bấm **Commit changes** trực tiếp vào nhánh `main`.
+2. Trong repo mới, bấm **Add file > Upload files**, kéo thả 7 file `music_menu.sh`, `install.sh`, `uninstall.sh`, `index.html`, `README.md`, `LICENSE`, `VERSION` và 2 ảnh `logo.png`, `thumbnail.jpg` lên, bấm **Commit changes** trực tiếp vào nhánh `main`.
 3. Kiểm tra 5 file đã có trên `main`, bấm vào `install.sh` > **Raw** để lấy đúng link raw, test trên Termux:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash
@@ -268,3 +270,7 @@ No git, no token, no `gh` command.
 4. `mp3` → chọn 1, dán 1 link Zing MP3 → nếu link gốc lỗi, kiểm tra có hỏi fallback YouTube không.
 5. `go-mp3` → gõ `y` → kiểm tra `which mp3` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
 6. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.
+
+## Giấy phép / License
+
+MIT License — xem file [LICENSE](LICENSE). / See the [LICENSE](LICENSE) file.

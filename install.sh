@@ -192,6 +192,7 @@ if command -v mp3 >/dev/null 2>&1; then
   echo "  Lệnh / Command: $(command -v mp3) (trong $HOME, không còn ở \$PREFIX/bin)"
   mp3 --version 2>/dev/null || true
   echo "  Nếu gõ mp3 ở cửa sổ Termux cũ mà báo không tìm thấy, đóng mở lại Termux (đã thêm $BIN_DIR vào ~/.bashrc). / If mp3 is not found in an old Termux window, close and reopen Termux ($BIN_DIR was added to ~/.bashrc)."
+  echo "  Nếu gõ mp3 mà báo 'bash: $LEGACY_BIN_DIR/mp3: No such file or directory', đó là do bash còn nhớ đường dẫn cũ ở $LEGACY_BIN_DIR (đã xóa ở v1.2.7). Chạy: hash -r  rồi gõ lại mp3. / If mp3 says 'bash: $LEGACY_BIN_DIR/mp3: No such file or directory', bash still remembers the old path in $LEGACY_BIN_DIR (removed in v1.2.7). Run: hash -r  then type mp3 again."
   echo "  Lần đầu mở mp3 sẽ hỏi ngôn ngữ: Tiếng Việt / English. / The first time you open mp3 it will ask for your language: Vietnamese / English."
   echo "  Gỡ lệnh / Uninstall: go-mp3  hoặc / or  mp3 --uninstall"
   echo "  Nhạc lưu ở / Music saved in: ${HOME}/storage/music (hoặc / or ~/music nếu chưa cấp quyền / if permission is not granted)"

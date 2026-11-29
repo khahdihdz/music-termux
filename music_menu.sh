@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.8"
+APP_VERSION="1.2.9"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -230,6 +230,17 @@ do_update() {
     disk_ver="$(_disk_version)"
     if [ -z "$disk_ver" ] || [ "$disk_ver" = "$new_ver" ]; then
       log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver"
+      # Lệnh mp3 đã chuyển từ $PREFIX/bin sang $HOME/.local/bin ở v1.2.7.
+      # Cửa sổ Termux đang mở còn nhớ đường dẫn cũ trong bảng hash của bash,
+      # nên sau khi thoát, gõ mp3 có thể báo "No such file or directory" dù
+      # file mới đã có. hash -r trong script chỉ xóa hash của chính script,
+      # không xóa được hash của shell cha, nên phải dặn người dùng tự chạy.
+      # The mp3 command moved from $PREFIX/bin to $HOME/.local/bin in v1.2.7.
+      # The open Termux window still remembers the old path in bash's hash
+      # table, so after exiting, typing mp3 may say "No such file or
+      # directory" even though the new file exists. hash -r in this script
+      # only clears this script's own hash, not the parent shell's.
+      log_info "$(_ "Lưu ý: nếu sau khi thoát mà gõ mp3 báo 'No such file or directory', chạy: hash -r  rồi gõ lại mp3 (hoặc đóng mở lại Termux). Bash còn nhớ đường dẫn cũ ở \$PREFIX/bin, đã xóa ở v1.2.7." "Note: if typing mp3 after exiting says 'No such file or directory', run: hash -r  then type mp3 again (or close and reopen Termux). Bash still remembers the old path in \$PREFIX/bin, removed in v1.2.7.")"
       restart_with_new_version
       return 0
     fi
