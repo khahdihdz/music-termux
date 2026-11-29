@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.9"
+APP_VERSION="1.2.10"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -834,7 +834,7 @@ show_menu() {
   echo "9. $(_ "Đổi ngôn ngữ / Change language" "Change language / Đổi ngôn ngữ")"
   echo "10. $(_ "Kiểm tra & cập nhật phiên bản mới" "Check for & install updates")"
   echo "11. $(_ "Gỡ cài đặt lệnh mp3" "Uninstall the mp3 command")"
-  echo "12. $(_ "Thoát" "Exit")"
+  echo "e. $(_ "Thoát" "Exit")"
   echo ""
 }
 
@@ -908,7 +908,7 @@ main() {
 
   while true; do
     show_menu
-    read -r -p "$(_ "Chọn [1-12]: " "Choose [1-12]: ")" choice
+    read -r -p "$(_ "Chọn [1-11, e]: " "Choose [1-11, e]: ")" choice
     case "$choice" in
       1) menu_download_link; pause ;;
       2) menu_download_youtube; pause ;;
@@ -921,8 +921,8 @@ main() {
       9) menu_change_language; pause ;;
       10) menu_check_update; pause ;;
       11) menu_uninstall; pause ;;
-      12) log_info "$(_ "Tạm biệt." "Goodbye.")"; exit 0 ;;
-      *) log_err "$(_ "Lựa chọn không hợp lệ, chọn 1-12." "Invalid choice, choose 1-12.")"; sleep 1 ;;
+      e|E|12) log_info "$(_ "Tạm biệt." "Goodbye.")"; exit 0 ;;
+      *) log_err "$(_ "Lựa chọn không hợp lệ, chọn 1-11 hoặc e." "Invalid choice, choose 1-11 or e.")"; sleep 1 ;;
     esac
   done
 }

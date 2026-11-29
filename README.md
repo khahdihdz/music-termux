@@ -110,7 +110,7 @@ Menu:
 9. Đổi ngôn ngữ / Change language
 10. Kiểm tra & cập nhật phiên bản mới
 11. Gỡ cài đặt lệnh mp3
-12. Thoát
+e. Thoát (gõ e, không cần nhập số)
 
 ### Tính năng
 
@@ -211,7 +211,7 @@ Menu:
 9. Change language / Đổi ngôn ngữ
 10. Check for & install updates
 11. Uninstall the mp3 command
-12. Exit
+e. Exit (type e, no number needed)
 
 ### Features
 
