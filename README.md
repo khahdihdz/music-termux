@@ -101,6 +101,7 @@ Menu:
 
 ### Tính năng
 
+- Menu có logo MP3 khối (ASCII art) + nốt nhạc ♪ MP3 TERMUX ♫, hiện mỗi lần mở menu, lần đầu chạy và khi chạy `mp3 --help`.
 - Chỉ tải audio, chuyển sang MP3 bằng yt-dlp + ffmpeg, không giữ file video, không để lại file `.webm` / `.part` thừa.
 - Hỗ trợ link `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - Tìm kiếm YouTube: `ytsearch10:<tên bài + ca sĩ>`, chọn 1, nhiều số, hoặc `all`.
@@ -201,6 +202,7 @@ Menu:
 
 ### Features
 
+- The menu shows a block-letter MP3 logo (ASCII art) + music notes ♪ MP3 TERMUX ♫, on every menu open, on first run, and with `mp3 --help`.
 - Audio only, converted to MP3 with yt-dlp + ffmpeg, no video kept, no leftover `.webm` / `.part` files.
 - Supports `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - YouTube search: `ytsearch10:<track + artist>`, choose one, several, or `all`.

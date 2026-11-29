@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.0"
+APP_VERSION="1.2.1"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -49,6 +49,19 @@ log_warn() { printf "${YELLOW}[!] %s${NC}\n" "$*"; }
 # _ "Vietnamese" "English" — print in the selected language
 _() {
   if [ "$LANG" = "en" ]; then printf "%s" "$2"; else printf "%s" "$1"; fi
+}
+
+# Logo menu: chữ MP3 khối + nốt nhạc, hiện mỗi lần mở menu, lần đầu chạy và --help
+# Menu logo: block-letter MP3 + music notes, shown on every menu open, first run and --help
+show_logo() {
+  printf "${GREEN}%s${NC}\n" "  ███╗   ███╗██████╗ ██████╗ "
+  printf "${GREEN}%s${NC}\n" "  ████╗ ████║██╔══██╗╚════██╗"
+  printf "${GREEN}%s${NC}\n" "  ██╔████╔██║██████╔╝ █████╔╝"
+  printf "${GREEN}%s${NC}\n" "  ██║╚██╔╝██║██╔═══╝ ██╔═══╝ "
+  printf "${GREEN}%s${NC}\n" "  ██║ ╚═╝ ██║██║     ███████╗"
+  printf "${GREEN}%s${NC}\n" "  ╚═╝     ╚═╝╚═╝     ╚══════╝"
+  printf "${CYAN}%s${NC}\n" "  ♪ MP3 TERMUX ♫ — $(_ "Tải nhạc MP3 trên Termux" "Download MP3 on Termux")"
+  printf "%s\n" "  v$APP_VERSION | $REPO | $LANG"
 }
 
 pause() {
@@ -181,6 +194,8 @@ menu_check_update() {
 }
 
 ask_language() {
+  echo ""
+  show_logo
   echo ""
   echo "Chọn ngôn ngữ / Choose language:"
   echo "1. Tiếng Việt"
@@ -564,9 +579,7 @@ menu_uninstall() {
 
 show_menu() {
   clear
-  echo "=============================="
-  echo "  MP3 - $(_ "Tải nhạc MP3 Termux" "Download MP3 on Termux")"
-  echo "  v$APP_VERSION | $REPO | $LANG"
+  show_logo
   echo "=============================="
   echo "$(_ "Nhạc lưu ở: " "Music saved in: ")$MUSIC_DIR"
   echo "$(_ "Chất lượng: " "Quality: ")$(get_quality)"
@@ -587,6 +600,8 @@ show_menu() {
 }
 
 print_help() {
+  show_logo
+  echo ""
   echo "mp3 v$APP_VERSION - Tải nhạc MP3 trên Termux / Download MP3 on Termux"
   echo ""
   echo "Cách dùng / Usage:"
