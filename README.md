@@ -81,7 +81,8 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 - Mỗi lần mở menu `mp3`, script tự kiểm tra phiên bản mới trên GitHub, tối đa 1 lần/ngày. Không có mạng thì bỏ qua lặng lẽ, không làm phiền.
 - Có bản mới sẽ hỏi `Cập nhật ngay? [y/N]` — chỉ cập nhật khi bạn gõ `y`, không tự cập nhật lén.
 - Cập nhật xong, script tự mở lại bằng bản mới (không quay lại menu cũ). Bản cũ giữ số phiên bản cũ trong bộ nhớ, nên quay lại menu cũ sẽ vẫn hiện số cũ dù file trên đĩa đã mới — đó là lỗi đã sửa ở v1.2.2.
-- Nếu sau cập nhật menu vẫn hiện số cũ, kiểm tra file trên đĩa (không phải menu đang chạy): `grep APP_VERSION $(which mp3)` và `mp3 --version` trong một phiên Termux mới. Nếu file trên đĩa đã mới, chỉ cần thoát hẳn `mp3` rồi mở lại. Nếu file trên đĩa vẫn cũ, GitHub raw đang trả bản cũ do cache — chạy lại lệnh cài sau vài phút, install.sh sẽ tự kiểm tra và tải lại.
+- Nếu sau cập nhật menu vẫn hiện số cũ, kiểm tra file trên đĩa (không phải menu đang chạy): `grep APP_VERSION $(which mp3)` và `mp3 --version` trong một phiên Termux mới. Nếu file trên đĩa đã mới, chỉ cần thoát hẳn `mp3` rồi mở lại. Nếu file trên đĩa vẫn cũ, GitHub raw đang trả bản cũ do cache — chạy `mp3 --clear-cache` rồi `mp3 --update`. Từ v1.2.4, mọi lần kiểm tra và tải cập nhật đều dùng cache-buster `?cb=<thời gian>` và header `Cache-Control: no-cache`, kiểm tra tay luôn xóa cache phiên bản trước, cập nhật xong kiểm tra file trên đĩa và tải lại 1 lần sau 10 giây nếu vẫn cũ, không im lặng coi như cập nhật xong.
+- Mục 6 (xem danh sách nhạc đã tải) liệt kê tên file + dung lượng, xếp theo dung lượng giảm dần, kể cả file trong thư mục con của playlist. Mục 7 (mở thư mục nhạc) hiện đường dẫn, số file và danh sách `ls -lh`; `termux-open` không mở được thư mục trên Android (nó chỉ mở được file) nên nếu mở thư mục thất bại sẽ báo rõ và hỏi có mở file MP3 mới nhất không.
 
 ### Auto-check & update / Tự động kiểm tra & cập nhật (EN)
 

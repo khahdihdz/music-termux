@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.3"
+APP_VERSION="1.2.4"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -101,16 +101,49 @@ load_config() {
 }
 
 # --- Tự động kiểm tra & cập nhật / Auto-check & update ---
+# Tải URL với cache-buster: GitHub raw cache CDN vài phút sau khi push, không có
+# ?cb=... và header no-cache thì có thể nhận lại bản cũ dù đã push bản mới.
+# Fetch a URL bypassing the cache: GitHub raw caches on its CDN for minutes after
+# a push, so without ?cb=... and no-cache headers you can get the old copy again.
+fetch_nocache() {
+  # fetch_nocache <url> [output_file] — không có output_file thì in ra stdout
+  local url="$1" out="${2:-}"
+  local cb
+  cb="$(date +%s 2>/dev/null || echo 0)"
+  if [ -n "$out" ]; then
+    curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" --max-time 30 "${url}?cb=${cb}" -o "$out" 2>/dev/null
+  else
+    curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" --max-time 10 "${url}?cb=${cb}" 2>/dev/null
+  fi
+}
+
+# Xóa cache phiên bản: reset mốc kiểm tra 1 lần/ngày và hash lệnh của bash,
+# để lần kiểm tra sau không dùng lại kết quả cũ.
+# Clear the version cache: reset the once-a-day check timestamp and bash's
+# command hash, so the next check does not reuse the old result.
+clear_version_cache() {
+  LAST_CHECK=0
+  save_config
+  hash -r 2>/dev/null || true
+  log_ok "$(_ "Đã xóa cache phiên bản. Phiên bản file trên đĩa: " "Version cache cleared. Version of the file on disk: ")$(_disk_version)"
+}
+
+_disk_version() {
+  local f=""
+  if command -v mp3 >/dev/null 2>&1; then f="$(command -v mp3)"; elif [ -x "$PREFIX/bin/mp3" ]; then f="$PREFIX/bin/mp3"; fi
+  if [ -n "$f" ]; then grep -E '^APP_VERSION=' "$f" 2>/dev/null | head -n1 | cut -d'"' -f2; fi
+}
+
 # Lấy phiên bản mới nhất từ GitHub: thử file VERSION trước, fallback sang APP_VERSION trong music_menu.sh
 # Get the latest version from GitHub: try the VERSION file first, fall back to APP_VERSION in music_menu.sh
 get_remote_version() {
   local v=""
   if command -v curl >/dev/null 2>&1; then
-    v="$(curl -fsSL --max-time 10 "$VERSION_URL" 2>/dev/null | tr -d ' \r\n' | head -n1)"
+    v="$(fetch_nocache "$VERSION_URL" | tr -d ' \r\n' | head -n1)"
     case "$v" in
       [0-9]*.[0-9]*.[0-9]*) printf "%s" "$v"; return 0 ;;
     esac
-    v="$(curl -fsSL --max-time 10 "$RAW_BASE/music_menu.sh" 2>/dev/null | grep -E '^APP_VERSION=' | head -n1 | cut -d'"' -f2)"
+    v="$(fetch_nocache "$RAW_BASE/music_menu.sh" | grep -E '^APP_VERSION=' | head -n1 | cut -d'"' -f2)"
     case "$v" in
       [0-9]*.[0-9]*.[0-9]*) printf "%s" "$v"; return 0 ;;
     esac
@@ -162,33 +195,46 @@ restart_with_new_version() {
 do_update() {
   local new_ver="$1"
   log_info "$(_ "Đang cập nhật lên " "Updating to ")$new_ver..."
-  local tmp
-  tmp="$(mktemp)"
-  if ! curl -fsSL "$RAW_BASE/install.sh" -o "$tmp" 2>/dev/null; then
-    log_err "$(_ "Không tải được bản cập nhật. Kiểm tra mạng rồi thử lại." "Could not download the update. Check your network and try again.")"
+  # Xóa cache phiên bản trước khi tải, để không dùng lại mốc kiểm tra cũ
+  # Clear the version cache before downloading, so the old check timestamp is not reused
+  LAST_CHECK=0
+  save_config
+  hash -r 2>/dev/null || true
+  local attempt=1 disk_ver="" rc=1 tmp=""
+  while [ "$attempt" -le 2 ]; do
+    tmp="$(mktemp)"
+    if ! fetch_nocache "$RAW_BASE/install.sh" "$tmp"; then
+      log_err "$(_ "Không tải được bản cập nhật. Kiểm tra mạng rồi thử lại." "Could not download the update. Check your network and try again.")"
+      rm -f "$tmp"
+      return 1
+    fi
+    bash "$tmp"
+    rc=$?
     rm -f "$tmp"
-    return 1
-  fi
-  bash "$tmp"
-  local rc=$?
-  rm -f "$tmp"
-  if [ "$rc" -eq 0 ]; then
+    if [ "$rc" -ne 0 ]; then
+      log_err "$(_ "Cập nhật lỗi. Chạy lại: mp3 rồi chọn mục kiểm tra cập nhật." "Update failed. Run mp3 again and choose the check-for-updates item.")"
+      return "$rc"
+    fi
     # Kiểm tra file trên đĩa thực sự đã mới chưa, trước khi mở lại
     # Verify the file on disk is actually new before reopening
-    local disk_ver=""
-    if command -v mp3 >/dev/null 2>&1; then
-      disk_ver="$(grep -E '^APP_VERSION=' "$(command -v mp3)" 2>/dev/null | head -n1 | cut -d'"' -f2)"
+    hash -r 2>/dev/null || true
+    disk_ver="$(_disk_version)"
+    if [ -z "$disk_ver" ] || [ "$disk_ver" = "$new_ver" ]; then
+      log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver"
+      restart_with_new_version
+      return 0
     fi
-    if [ -n "$disk_ver" ] && [ "$disk_ver" != "$new_ver" ]; then
-      log_warn "$(_ "File trên đĩa vẫn là " "The file on disk is still ")$disk_ver$(_ ", chưa phải " ", not ")$new_ver$(_ ". GitHub raw có thể đang trả bản cũ do cache, thoát rồi chạy lại mp3 sau vài phút để cập nhật lại." ". GitHub raw may still be serving a cached old copy, exit and run mp3 again in a few minutes to update again.")"
-      exit 0
-    fi
-    log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver"
-    restart_with_new_version
-  else
-    log_err "$(_ "Cập nhật lỗi. Chạy lại: mp3 rồi chọn mục kiểm tra cập nhật." "Update failed. Run mp3 again and choose the check-for-updates item.")"
-  fi
-  return "$rc"
+    # File trên đĩa vẫn cũ: GitHub raw đang trả bản cũ do cache. Tải lại 1 lần
+    # với cache-buster mới sau 10 giây, không im lặng coi như cập nhật xong.
+    # File on disk is still old: GitHub raw is serving a cached old copy.
+    # Retry once with a fresh cache-buster after 10 seconds, do not silently
+    # report success.
+    log_warn "$(_ "File trên đĩa vẫn là " "The file on disk is still ")$disk_ver$(_ ", chưa phải " ", not ")$new_ver$(_ ". GitHub raw đang trả bản cũ do cache, tải lại sau 10 giây..." ". GitHub raw is serving a cached old copy, retrying in 10 seconds...")"
+    sleep 10
+    attempt=$((attempt + 1))
+  done
+  log_err "$(_ "Cập nhật vẫn chưa lên được " "Update still did not reach ")$new_ver$(_ ". File trên đĩa vẫn là " ". The file on disk is still ")$disk_ver$(_ ". Đợi vài phút rồi chạy: mp3 --clear-cache, sau đó mp3 --update" ". Wait a few minutes, then run: mp3 --clear-cache, then mp3 --update")"
+  return 1
 }
 
 # check_update [auto|manual]
@@ -207,6 +253,9 @@ check_update() {
     [ "$mode" = "manual" ] && log_err "$(_ "Chưa có curl nên không kiểm tra được cập nhật." "curl is not installed, so updates cannot be checked.")"
     return 1
   fi
+  # Kiểm tra tay luôn xóa cache phiên bản trước, để không dùng lại kết quả cũ
+  # A manual check always clears the version cache first, so it never reuses an old result
+  if [ "$mode" = "manual" ]; then LAST_CHECK=0; save_config; hash -r 2>/dev/null || true; fi
   remote_ver="$(get_remote_version)" || {
     [ "$mode" = "manual" ] && log_err "$(_ "Không kiểm tra được cập nhật (không có mạng hoặc GitHub chưa phản hồi). Thử lại sau." "Could not check for updates (no network or GitHub did not respond). Try again later.")"
     return 1
@@ -534,19 +583,43 @@ menu_quality() {
   esac
 }
 
+# Đổi byte sang dạng đọc được, không dùng numfmt (không phải máy nào cũng có)
+# Format bytes as human-readable, without numfmt (not available everywhere)
+human_size() {
+  awk -v b="$1" 'BEGIN {
+    if (b < 1024) { printf "%dB", b; exit }
+    if (b < 1048576) { printf "%.1fK", b/1024; exit }
+    if (b < 1073741824) { printf "%.1fM", b/1048576; exit }
+    printf "%.2fG", b/1073741824
+  }'
+}
+
 menu_list_music() {
   echo ""
   ensure_dirs
   local count
   count="$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l)"
+  count="$(printf "%s" "$count" | tr -d ' ')"
   echo "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
   echo "$(_ "Số file MP3: " "Number of MP3 files: ")$count"
   if [ "$count" -gt 0 ]; then
-    du -sh "$MUSIC_DIR" 2>/dev/null
+    du -sh "$MUSIC_DIR" 2>/dev/null || true
     echo ""
-    find "$MUSIC_DIR" -type f -iname '*.mp3' -printf '%s\t%p\n' 2>/dev/null | sort -nr | head -n 50 | while IFS="$(printf '\t')" read -r size path; do
-      printf "%8s  %s\n" "$(numfmt --to=iec "$size" 2>/dev/null || echo "${size}B")" "$(basename "$path")"
+    # find trên Termux không có -printf (GNU find), nên liệt kê bằng -print
+    # rồi lấy dung lượng bằng stat, không dùng -printf hay numfmt.
+    # Termux find has no -printf (GNU find), so list with -print and get
+    # sizes with stat instead of -printf or numfmt.
+    local tmp
+    tmp="$(mktemp)"
+    find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | while IFS= read -r f; do
+      local sz
+      sz="$(stat -c %s "$f" 2>/dev/null || wc -c < "$f" 2>/dev/null | tr -d ' ')"
+      [ -n "$sz" ] && printf "%s\t%s\n" "$sz" "$f"
+    done > "$tmp"
+    sort -nr "$tmp" | head -n 50 | while IFS="$(printf '\t')" read -r size path; do
+      printf "%8s  %s\n" "$(human_size "$size")" "${path#"$MUSIC_DIR"/}"
     done
+    rm -f "$tmp"
     if [ "$count" -gt 50 ]; then
       echo "... $(_ "và " "and ")$((count - 50)) $(_ "file khác" "more files")"
     fi
@@ -557,12 +630,52 @@ menu_list_music() {
 
 menu_open_dir() {
   ensure_dirs
+  echo ""
   log_info "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
+  local count
+  count="$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l | tr -d ' ')"
+  echo "$(_ "Số file MP3: " "Number of MP3 files: ")$count"
+  ls -lh "$MUSIC_DIR" 2>/dev/null | head -n 20
+  # termux-open chỉ mở được file, không mở được thư mục trên Android,
+  # nên gọi termux-open "$MUSIC_DIR" sẽ lặng lẽ thất bại và không làm gì.
+  # Vì vậy phải kiểm tra mã trả về, nếu thất bại thì báo rõ và mở file
+  # MP3 mới nhất thay thế (file thì termux-open mở được).
+  # termux-open can only open files, not folders on Android, so calling it
+  # on "$MUSIC_DIR" fails silently and does nothing. Check its exit code,
+  # report it clearly, and offer to open the newest MP3 file instead
+  # (termux-open can open a file).
   if command -v termux-open >/dev/null 2>&1; then
-    termux-open "$MUSIC_DIR" 2>/dev/null && log_ok "$(_ "Đã mở thư mục nhạc." "Opened the music folder.")"
+    if termux-open "$MUSIC_DIR" 2>/dev/null; then
+      log_ok "$(_ "Đã mở thư mục nhạc." "Opened the music folder.")"
+      return 0
+    fi
+    log_warn "$(_ "termux-open không mở được thư mục trên Android (nó chỉ mở được file). Mở bằng app Files của máy, tới đường dẫn trên." "termux-open cannot open a folder on Android (it only opens files). Open it with your Files app, at the path above.")"
   else
-    echo "$(_ "Mở bằng trình quản lý file của máy, tới đường dẫn trên." "Open it with your file manager, at the path above.")"
+    echo "$(_ "Chưa có termux-open (cần app Termux:API). Mở bằng trình quản lý file của máy, tới đường dẫn trên." "termux-open is not available (needs the Termux:API app). Open it with your file manager, at the path above.")"
     echo "$(_ "Hoặc trong Termux gõ: " "Or in Termux run: ")cd \"$MUSIC_DIR\" && ls -lh"
+    return 0
+  fi
+  if [ "$count" -gt 0 ]; then
+    local newest
+    newest="$(find "$MUSIC_DIR" -type f -iname '*.mp3' -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -n1)"
+    if [ -z "$newest" ]; then
+      newest="$(ls -t "$MUSIC_DIR"/*.mp3 2>/dev/null | head -n1)"
+    fi
+    if [ -n "$newest" ]; then
+      echo ""
+      log_info "$(_ "File mới nhất: " "Newest file: ")$(basename "$newest")"
+      read -r -p "$(_ "Mở file này bằng trình phát nhạc? [y/N]: " "Open this file with your music player? [y/N]: ")" ans
+      case "$ans" in
+        y|Y)
+          if termux-open "$newest" 2>/dev/null; then
+            log_ok "$(_ "Đã mở file." "Opened the file.")"
+          else
+            log_err "$(_ "Không mở được file này." "Could not open this file.")"
+          fi
+          ;;
+        *) log_info "$(_ "Đã hủy mở file." "Cancelled opening the file.")" ;;
+      esac
+    fi
   fi
 }
 
@@ -654,6 +767,7 @@ print_help() {
   echo "  mp3 --lang en        Đặt ngôn ngữ English / Set English"
   echo "  mp3 --check-update   Kiểm tra phiên bản mới / Check for updates"
   echo "  mp3 --update         Cập nhật lên bản mới nhất / Update to the latest version"
+  echo "  mp3 --clear-cache    Xóa cache phiên bản rồi kiểm tra lại / Clear version cache and check again"
   echo "  mp3 <link>           Tải ngay 1 link (YouTube / Zing MP3 / NhacCuaTui) / Download 1 link now"
   echo ""
   echo "Nhạc lưu ở / Music saved in: $MUSIC_DIR"
@@ -674,6 +788,7 @@ main() {
   # Lệnh trực tiếp, không mở menu / Direct commands, no menu
   case "${1:-}" in
     --uninstall) menu_uninstall; exit 0 ;;
+    --clear-cache) clear_version_cache; check_update manual; exit $? ;;
     --check-update) check_update manual; exit $? ;;
     --update)
       remote_ver="$(get_remote_version)" || { log_err "$(_ "Không kiểm tra được cập nhật (không có mạng hoặc GitHub chưa phản hồi). Thử lại sau." "Could not check for updates (no network or GitHub did not respond). Try again later.")"; exit 1; }

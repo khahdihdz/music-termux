@@ -26,13 +26,29 @@ log_err()  { printf "${RED}[✗] %s${NC}\n" "$*" >&2; }
 log_info() { printf "${CYAN}[i] %s${NC}\n" "$*"; }
 log_warn() { printf "${YELLOW}[!] %s${NC}\n" "$*"; }
 
+# Tải URL với cache-buster: GitHub raw cache CDN vài phút sau khi push,
+# không có ?cb=... và header no-cache thì có thể nhận lại bản cũ.
+# Fetch a URL bypassing the cache: GitHub raw caches on its CDN for minutes
+# after a push, so without ?cb=... and no-cache headers you can get the old copy.
+fetch_nocache() {
+  # fetch_nocache <url> [output_file]
+  local url="$1" out="${2:-}"
+  local cb
+  cb="$(date +%s 2>/dev/null || echo 0)"
+  if [ -n "$out" ]; then
+    curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" --max-time 30 "${url}?cb=${cb}" -o "$out" 2>/dev/null
+  else
+    curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" --max-time 10 "${url}?cb=${cb}" 2>/dev/null
+  fi
+}
+
 # Nếu gọi --uninstall thì chuyển sang uninstall.sh / go-mp3
 if [ "${1:-}" = "--uninstall" ]; then
   if [ -x "$BIN_DIR/go-mp3" ]; then
     exec "$BIN_DIR/go-mp3"
   fi
   tmp="$(mktemp)"
-  if curl -fsSL "$RAW_BASE/uninstall.sh" -o "$tmp" 2>/dev/null; then
+  if fetch_nocache "$RAW_BASE/uninstall.sh" "$tmp"; then
     bash "$tmp"
     rm -f "$tmp"
     exit $?
@@ -88,21 +104,22 @@ elif [ -f "./music_menu.sh" ]; then
   cp "./music_menu.sh" "$BIN_DIR/music_menu.sh"
 else
   log_info "Đang tải music_menu.sh từ GitHub... / Downloading music_menu.sh from GitHub..."
-  if ! curl -fsSL "$RAW_BASE/music_menu.sh" -o "$BIN_DIR/music_menu.sh"; then
+  if ! fetch_nocache "$RAW_BASE/music_menu.sh" "$BIN_DIR/music_menu.sh"; then
     log_err "Không tải được music_menu.sh từ $RAW_BASE/music_menu.sh - kiểm tra mạng hoặc repo đã deploy chưa. / Could not download music_menu.sh - check your network or whether the repo is deployed."
     exit 1
   fi
   # Kiểm tra bản tải về có đúng bản mới nhất không: GitHub raw có thể trả bản cũ do cache vài phút sau khi push
   # Verify the downloaded file is actually the latest version: GitHub raw can serve a cached old copy for minutes after a push
   downloaded_ver="$(grep -E '^APP_VERSION=' "$BIN_DIR/music_menu.sh" 2>/dev/null | head -n1 | cut -d'"' -f2)"
-  expected_ver="$(curl -fsSL --max-time 10 "$RAW_BASE/VERSION" 2>/dev/null | tr -d ' \r\n' | head -n1)"
+  expected_ver="$(fetch_nocache "$RAW_BASE/VERSION" | tr -d ' \r\n' | head -n1)"
   if [ -n "$expected_ver" ] && [ -n "$downloaded_ver" ] && [ "$downloaded_ver" != "$expected_ver" ]; then
-    log_warn "GitHub raw đang trả bản cũ $downloaded_ver (mới nhất là $expected_ver, do cache). Thử tải lại sau 10 giây... / GitHub raw is serving a cached old copy $downloaded_ver (latest is $expected_ver). Retrying in 10 seconds..."
+    log_warn "GitHub raw đang trả bản cũ $downloaded_ver (mới nhất là $expected_ver, do cache). Thử tải lại sau 10 giây với cache-buster mới... / GitHub raw is serving a cached old copy $downloaded_ver (latest is $expected_ver). Retrying in 10 seconds with a fresh cache-buster..."
     sleep 10
-    curl -fsSL "$RAW_BASE/music_menu.sh" -o "$BIN_DIR/music_menu.sh" 2>/dev/null || true
+    fetch_nocache "$RAW_BASE/music_menu.sh" "$BIN_DIR/music_menu.sh" || true
     downloaded_ver="$(grep -E '^APP_VERSION=' "$BIN_DIR/music_menu.sh" 2>/dev/null | head -n1 | cut -d'"' -f2)"
     if [ "$downloaded_ver" != "$expected_ver" ]; then
-      log_warn "Vẫn là bản cũ $downloaded_ver. File trên máy vẫn là bản cũ, chạy lại lệnh cài sau vài phút. / Still the old copy $downloaded_ver. The file on disk is still old, run the install command again in a few minutes."
+      log_err "Vẫn là bản cũ $downloaded_ver, không cài bản cũ để tránh hiện số cũ sau khi cập nhật. Đợi vài phút rồi chạy lại lệnh cài. / Still the old copy $downloaded_ver, refusing to install the old copy so it does not show the old number after updating. Wait a few minutes and run the install command again."
+      exit 1
     else
       log_ok "Tải lại được bản mới $downloaded_ver. / Re-downloaded the new version $downloaded_ver."
     fi
@@ -115,7 +132,7 @@ elif [ -f "./uninstall.sh" ]; then
   cp "./uninstall.sh" "$BIN_DIR/go-mp3"
 else
   log_info "Đang tải uninstall.sh từ GitHub để làm lệnh go-mp3... / Downloading uninstall.sh from GitHub for the go-mp3 command..."
-  curl -fsSL "$RAW_BASE/uninstall.sh" -o "$BIN_DIR/go-mp3" || log_warn "Không tải được uninstall.sh, lệnh go-mp3 sẽ không có. Vẫn có thể gỡ bằng: mp3 --uninstall / uninstall.sh could not be downloaded, go-mp3 will be missing. You can still uninstall with: mp3 --uninstall"
+  fetch_nocache "$RAW_BASE/uninstall.sh" "$BIN_DIR/go-mp3" || log_warn "Không tải được uninstall.sh, lệnh go-mp3 sẽ không có. Vẫn có thể gỡ bằng: mp3 --uninstall / uninstall.sh could not be downloaded, go-mp3 will be missing. You can still uninstall with: mp3 --uninstall"
 fi
 
 cp "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3"
