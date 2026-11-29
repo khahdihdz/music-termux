@@ -95,13 +95,25 @@ else
   exit 1
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-if [ -f "$SCRIPT_DIR/music_menu.sh" ] && [ "$SCRIPT_DIR" != "$BIN_DIR" ]; then
-  log_info "Dùng music_menu.sh local ở: $SCRIPT_DIR/music_menu.sh / Using local music_menu.sh"
-  cp "$SCRIPT_DIR/music_menu.sh" "$BIN_DIR/music_menu.sh"
-elif [ -f "./music_menu.sh" ]; then
-  log_info "Dùng music_menu.sh ở thư mục hiện tại. / Using music_menu.sh in the current folder."
-  cp "./music_menu.sh" "$BIN_DIR/music_menu.sh"
+# Chỉ dùng file local khi chạy từ một thư mục source thật (có install.sh bên cạnh).
+# Khi chạy bằng curl | bash, BASH_SOURCE[0] rỗng và thư mục hiện tại là $HOME,
+# mà $HOME/music_menu.sh lại là bản copy cũ do chính install.sh tạo ra trước đây,
+# nên dùng nó sẽ cài lại bản cũ dù GitHub đã có bản mới — đó là lý do cài lại
+# vẫn hiện 1.2.2. Vì vậy không bao giờ dùng $HOME/music_menu.sh làm nguồn.
+# Only use local files when running from a real source directory (with
+# install.sh next to it). Under curl | bash, BASH_SOURCE[0] is empty and the
+# current directory is $HOME, and $HOME/music_menu.sh is an old copy created
+# by install.sh itself, so using it would reinstall the old version even
+# though GitHub has a newer one — that is why reinstalling still showed 1.2.2.
+# So never use $HOME/music_menu.sh as a source.
+SCRIPT_SRC=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  _sd="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+  if [ -f "$_sd/install.sh" ]; then SCRIPT_SRC="$_sd"; fi
+fi
+if [ -n "$SCRIPT_SRC" ] && [ -f "$SCRIPT_SRC/music_menu.sh" ] && [ "$SCRIPT_SRC" != "$BIN_DIR" ]; then
+  log_info "Dùng music_menu.sh local ở: $SCRIPT_SRC/music_menu.sh / Using local music_menu.sh"
+  cp "$SCRIPT_SRC/music_menu.sh" "$BIN_DIR/music_menu.sh"
 else
   log_info "Đang tải music_menu.sh từ GitHub... / Downloading music_menu.sh from GitHub..."
   if ! fetch_nocache "$RAW_BASE/music_menu.sh" "$BIN_DIR/music_menu.sh"; then
@@ -126,10 +138,8 @@ else
   fi
 fi
 
-if [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
-  cp "$SCRIPT_DIR/uninstall.sh" "$BIN_DIR/go-mp3"
-elif [ -f "./uninstall.sh" ]; then
-  cp "./uninstall.sh" "$BIN_DIR/go-mp3"
+if [ -n "$SCRIPT_SRC" ] && [ -f "$SCRIPT_SRC/uninstall.sh" ]; then
+  cp "$SCRIPT_SRC/uninstall.sh" "$BIN_DIR/go-mp3"
 else
   log_info "Đang tải uninstall.sh từ GitHub để làm lệnh go-mp3... / Downloading uninstall.sh from GitHub for the go-mp3 command..."
   fetch_nocache "$RAW_BASE/uninstall.sh" "$BIN_DIR/go-mp3" || log_warn "Không tải được uninstall.sh, lệnh go-mp3 sẽ không có. Vẫn có thể gỡ bằng: mp3 --uninstall / uninstall.sh could not be downloaded, go-mp3 will be missing. You can still uninstall with: mp3 --uninstall"
@@ -138,7 +148,14 @@ fi
 cp "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3"
 chmod +x "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3" 2>/dev/null || true
 [ -f "$BIN_DIR/go-mp3" ] && chmod +x "$BIN_DIR/go-mp3" 2>/dev/null || true
-cp "$BIN_DIR/music_menu.sh" "$HOME/music_menu.sh" 2>/dev/null || true
+# Không copy ra $HOME/music_menu.sh nữa: bản copy cũ ở đó từng bị dùng làm nguồn
+# và cài lại bản cũ. Xóa bản copy cũ nếu có, để không ai chạy nhầm bản cũ.
+# Do not copy to $HOME/music_menu.sh any more: an old copy there was once
+# used as a source and reinstalled the old version. Remove any old copy there.
+if [ -f "$HOME/music_menu.sh" ]; then
+  rm -f "$HOME/music_menu.sh" 2>/dev/null || true
+  log_info "Đã xóa bản copy cũ $HOME/music_menu.sh (để tránh chạy nhầm bản cũ). / Removed the old copy $HOME/music_menu.sh (so the old version is not run by mistake)."
+fi
 hash -r 2>/dev/null || true
 log_info "Phiên bản file trên đĩa: $(grep -E '^APP_VERSION=' "$BIN_DIR/mp3" 2>/dev/null | head -n1 | cut -d'"' -f2) / Version of the file on disk: $(grep -E '^APP_VERSION=' "$BIN_DIR/mp3" 2>/dev/null | head -n1 | cut -d'"' -f2)"
 

@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.4"
+APP_VERSION="1.2.5"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
