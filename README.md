@@ -80,6 +80,13 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 
 - Mỗi lần mở menu `mp3`, script tự kiểm tra phiên bản mới trên GitHub, tối đa 1 lần/ngày. Không có mạng thì bỏ qua lặng lẽ, không làm phiền.
 - Có bản mới sẽ hỏi `Cập nhật ngay? [y/N]` — chỉ cập nhật khi bạn gõ `y`, không tự cập nhật lén.
+- Cập nhật xong, script tự mở lại bằng bản mới (không quay lại menu cũ). Bản cũ giữ số phiên bản cũ trong bộ nhớ, nên quay lại menu cũ sẽ vẫn hiện số cũ dù file trên đĩa đã mới — đó là lỗi đã sửa ở v1.2.2.
+- Nếu sau cập nhật menu vẫn hiện số cũ, kiểm tra file trên đĩa (không phải menu đang chạy): `grep APP_VERSION $(which mp3)` và `mp3 --version` trong một phiên Termux mới. Nếu file trên đĩa đã mới, chỉ cần thoát hẳn `mp3` rồi mở lại. Nếu file trên đĩa vẫn cũ, GitHub raw đang trả bản cũ do cache — chạy lại lệnh cài sau vài phút, install.sh sẽ tự kiểm tra và tải lại.
+
+### Auto-check & update / Tự động kiểm tra & cập nhật (EN)
+
+- After a successful update, the script reopens with the new version (it does not return to the old menu). The old process keeps the old version number in memory, so returning to the old menu would still show the old number even though the file on disk is new — fixed in v1.2.2.
+- If the menu still shows the old number after updating, check the file on disk (not the running menu): `grep APP_VERSION $(which mp3)` and `mp3 --version` in a fresh Termux session. If the file on disk is already new, just exit `mp3` completely and reopen it. If the file on disk is still old, GitHub raw is serving a cached old copy — run the install command again in a few minutes, install.sh verifies the downloaded version and retries.
 - Kiểm tra tay bất cứ lúc nào: mục **10. Kiểm tra & cập nhật phiên bản mới** trong menu, hoặc chạy `mp3 --check-update` / `mp3 --update`.
 - Cập nhật chạy lại `install.sh` mới nhất: tải lại `music_menu.sh`, `mp3`, `go-mp3`, cập nhật yt-dlp, giữ nguyên nhạc đã tải và ngôn ngữ / chất lượng đã chọn.
 - Phiên bản mới nhất luôn ở file `VERSION` trong repo.

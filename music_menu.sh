@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.1"
+APP_VERSION="1.2.2"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -129,6 +129,32 @@ mark_checked_now() {
   save_config
 }
 
+# Sau khi cập nhật xong, tiến trình đang chạy vẫn giữ APP_VERSION cũ trong bộ nhớ,
+# nên nếu quay lại menu cũ nó sẽ vẫn hiện số cũ dù file trên đĩa đã mới.
+# Vì vậy cập nhật xong phải mở lại bằng bản mới (exec), không quay lại menu cũ.
+# After a successful update, the running process still holds the old APP_VERSION
+# in memory, so returning to the old menu would still show the old number
+# even though the file on disk is new. Restart with the new version instead.
+restart_with_new_version() {
+  local new_mp3=""
+  hash -r 2>/dev/null || true
+  if command -v mp3 >/dev/null 2>&1; then
+    new_mp3="$(command -v mp3)"
+  elif [ -x "$PREFIX/bin/mp3" ]; then
+    new_mp3="$PREFIX/bin/mp3"
+  elif [ -x "$HOME/.local/bin/mp3" ]; then
+    new_mp3="$HOME/.local/bin/mp3"
+  fi
+  if [ -n "$new_mp3" ]; then
+    log_info "$(_ "Đang mở lại mp3 với bản mới..." "Reopening mp3 with the new version...")"
+    exec "$new_mp3"
+  fi
+  # Không tìm thấy lệnh mp3 (chạy bằng ./music_menu.sh): thoát để người dùng mở lại
+  # mp3 command not found (running via ./music_menu.sh): exit so the user can reopen it
+  log_ok "$(_ "Đã cập nhật xong. Thoát để mở lại bằng bản mới." "Update finished. Exiting so you can reopen the new version.")"
+  exit 0
+}
+
 do_update() {
   local new_ver="$1"
   log_info "$(_ "Đang cập nhật lên " "Updating to ")$new_ver..."
@@ -143,7 +169,18 @@ do_update() {
   local rc=$?
   rm -f "$tmp"
   if [ "$rc" -eq 0 ]; then
-    log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver$(_ ". Mở lại bằng: mp3" ". Reopen with: mp3")"
+    # Kiểm tra file trên đĩa thực sự đã mới chưa, trước khi mở lại
+    # Verify the file on disk is actually new before reopening
+    local disk_ver=""
+    if command -v mp3 >/dev/null 2>&1; then
+      disk_ver="$(grep -E '^APP_VERSION=' "$(command -v mp3)" 2>/dev/null | head -n1 | cut -d'"' -f2)"
+    fi
+    if [ -n "$disk_ver" ] && [ "$disk_ver" != "$new_ver" ]; then
+      log_warn "$(_ "File trên đĩa vẫn là " "The file on disk is still ")$disk_ver$(_ ", chưa phải " ", not ")$new_ver$(_ ". GitHub raw có thể đang trả bản cũ do cache, thoát rồi chạy lại mp3 sau vài phút để cập nhật lại." ". GitHub raw may still be serving a cached old copy, exit and run mp3 again in a few minutes to update again.")"
+      exit 0
+    fi
+    log_ok "$(_ "Đã cập nhật lên " "Updated to ")$new_ver"
+    restart_with_new_version
   else
     log_err "$(_ "Cập nhật lỗi. Chạy lại: mp3 rồi chọn mục kiểm tra cập nhật." "Update failed. Run mp3 again and choose the check-for-updates item.")"
   fi

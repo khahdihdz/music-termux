@@ -92,6 +92,21 @@ else
     log_err "Không tải được music_menu.sh từ $RAW_BASE/music_menu.sh - kiểm tra mạng hoặc repo đã deploy chưa. / Could not download music_menu.sh - check your network or whether the repo is deployed."
     exit 1
   fi
+  # Kiểm tra bản tải về có đúng bản mới nhất không: GitHub raw có thể trả bản cũ do cache vài phút sau khi push
+  # Verify the downloaded file is actually the latest version: GitHub raw can serve a cached old copy for minutes after a push
+  downloaded_ver="$(grep -E '^APP_VERSION=' "$BIN_DIR/music_menu.sh" 2>/dev/null | head -n1 | cut -d'"' -f2)"
+  expected_ver="$(curl -fsSL --max-time 10 "$RAW_BASE/VERSION" 2>/dev/null | tr -d ' \r\n' | head -n1)"
+  if [ -n "$expected_ver" ] && [ -n "$downloaded_ver" ] && [ "$downloaded_ver" != "$expected_ver" ]; then
+    log_warn "GitHub raw đang trả bản cũ $downloaded_ver (mới nhất là $expected_ver, do cache). Thử tải lại sau 10 giây... / GitHub raw is serving a cached old copy $downloaded_ver (latest is $expected_ver). Retrying in 10 seconds..."
+    sleep 10
+    curl -fsSL "$RAW_BASE/music_menu.sh" -o "$BIN_DIR/music_menu.sh" 2>/dev/null || true
+    downloaded_ver="$(grep -E '^APP_VERSION=' "$BIN_DIR/music_menu.sh" 2>/dev/null | head -n1 | cut -d'"' -f2)"
+    if [ "$downloaded_ver" != "$expected_ver" ]; then
+      log_warn "Vẫn là bản cũ $downloaded_ver. File trên máy vẫn là bản cũ, chạy lại lệnh cài sau vài phút. / Still the old copy $downloaded_ver. The file on disk is still old, run the install command again in a few minutes."
+    else
+      log_ok "Tải lại được bản mới $downloaded_ver. / Re-downloaded the new version $downloaded_ver."
+    fi
+  fi
 fi
 
 if [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
@@ -107,6 +122,8 @@ cp "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3"
 chmod +x "$BIN_DIR/music_menu.sh" "$BIN_DIR/mp3" 2>/dev/null || true
 [ -f "$BIN_DIR/go-mp3" ] && chmod +x "$BIN_DIR/go-mp3" 2>/dev/null || true
 cp "$BIN_DIR/music_menu.sh" "$HOME/music_menu.sh" 2>/dev/null || true
+hash -r 2>/dev/null || true
+log_info "Phiên bản file trên đĩa: $(grep -E '^APP_VERSION=' "$BIN_DIR/mp3" 2>/dev/null | head -n1 | cut -d'"' -f2) / Version of the file on disk: $(grep -E '^APP_VERSION=' "$BIN_DIR/mp3" 2>/dev/null | head -n1 | cut -d'"' -f2)"
 
 if ! echo "$PATH" | tr ':' '\n' | grep -qx "$BIN_DIR"; then
   log_info "Thêm $BIN_DIR vào PATH trong ~/.bashrc / Adding $BIN_DIR to PATH in ~/.bashrc"
