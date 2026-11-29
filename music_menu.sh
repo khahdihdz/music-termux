@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.5"
+APP_VERSION="1.2.6"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -583,6 +583,57 @@ menu_quality() {
   esac
 }
 
+# Nhạc có thể nằm ở nhiều chỗ: file tải trước khi cấp quyền storage thì ở
+# ~/music, sau khi cấp quyền thì ở ~/storage/music. Vì vậy mục 6/7 phải tìm
+# ở tất cả các thư mục nhạc, không chỉ thư mục tải mặc định.
+# Music can live in several places: files downloaded before storage permission
+# was granted are in ~/music, after granting it they are in ~/storage/music.
+# So items 6/7 must search all music folders, not just the default download folder.
+# music_dirs: in mỗi thư mục nhạc đang có, mỗi đường dẫn thật chỉ 1 lần
+# (~/storage/music là symlink tới /sdcard/Music, nên phải khử trùng).
+music_dirs() {
+  local d canon seen=""
+  for d in "$HOME/storage/music" "$HOME/music" "$HOME/storage/shared/Music"; do
+    [ -d "$d" ] || continue
+    canon="$(readlink -f "$d" 2>/dev/null || printf "%s" "$d")"
+    case " $seen " in
+      *" $canon "*) continue ;;
+    esac
+    seen="$seen $canon"
+    printf "%s\n" "$d"
+  done
+}
+
+# find_mp3_files: in tất cả file MP3 trong mọi thư mục nhạc, mỗi file 1 dòng.
+# Dùng find -L vì ~/storage/music là symlink: find thường không đi vào
+# thư mục bắt đầu là symlink nên sẽ đếm được 0 file dù nhạc vẫn ở đó.
+# find_mp3_files: print every MP3 file in every music folder, one per line.
+# Uses find -L because ~/storage/music is a symlink: plain find does not
+# descend into a starting point that is a symlink, so it would count 0 files
+# even though the music is there.
+find_mp3_files() {
+  local d
+  while IFS= read -r d; do
+    find -L "$d" -type f -iname '*.mp3' 2>/dev/null
+  done <<EOF
+$(music_dirs)
+EOF
+}
+
+# newest_mp3: file MP3 mới nhất trong mọi thư mục nhạc (so bằng mtime qua stat)
+# newest_mp3: the newest MP3 file across all music folders (by mtime via stat)
+newest_mp3() {
+  local f mt best="" best_mt=0
+  while IFS= read -r f; do
+    mt="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
+    case "$mt" in ''|*[!0-9]*) mt=0 ;; esac
+    if [ "$mt" -ge "$best_mt" ]; then best_mt="$mt"; best="$f"; fi
+  done <<EOF
+$(find_mp3_files)
+EOF
+  [ -n "$best" ] && printf "%s" "$best"
+}
+
 # Đổi byte sang dạng đọc được, không dùng numfmt (không phải máy nào cũng có)
 # Format bytes as human-readable, without numfmt (not available everywhere)
 human_size() {
@@ -598,12 +649,20 @@ menu_list_music() {
   echo ""
   ensure_dirs
   local count
-  count="$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l)"
-  count="$(printf "%s" "$count" | tr -d ' ')"
-  echo "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
-  echo "$(_ "Số file MP3: " "Number of MP3 files: ")$count"
+  count="$(find_mp3_files | wc -l | tr -d ' ')"
+  echo "$(_ "Thư mục tải mặc định: " "Default download folder: ")$MUSIC_DIR"
+  local d c
+  while IFS= read -r d; do
+    c="$(find -L "$d" -type f -iname '*.mp3' 2>/dev/null | wc -l | tr -d ' ')"
+    echo "  $d: $c $(_ "file" "files")"
+  done <<EOF
+$(music_dirs)
+EOF
+  echo "$(_ "Tổng số file MP3: " "Total MP3 files: ")$count"
   if [ "$count" -gt 0 ]; then
-    du -sh "$MUSIC_DIR" 2>/dev/null || true
+    # du phải theo symlink (~/storage/music là symlink), không thì nó báo 0
+    # du must follow the symlink (~/storage/music is a symlink), or it reports 0
+    du -shL "$MUSIC_DIR" 2>/dev/null || du -sh "$MUSIC_DIR" 2>/dev/null || true
     echo ""
     # find trên Termux không có -printf (GNU find), nên liệt kê bằng -print
     # rồi lấy dung lượng bằng stat, không dùng -printf hay numfmt.
@@ -611,13 +670,13 @@ menu_list_music() {
     # sizes with stat instead of -printf or numfmt.
     local tmp
     tmp="$(mktemp)"
-    find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | while IFS= read -r f; do
+    find_mp3_files | while IFS= read -r f; do
       local sz
       sz="$(stat -c %s "$f" 2>/dev/null || wc -c < "$f" 2>/dev/null | tr -d ' ')"
       [ -n "$sz" ] && printf "%s\t%s\n" "$sz" "$f"
     done > "$tmp"
     sort -nr "$tmp" | head -n 50 | while IFS="$(printf '\t')" read -r size path; do
-      printf "%8s  %s\n" "$(human_size "$size")" "${path#"$MUSIC_DIR"/}"
+      printf "%8s  %s\n" "$(human_size "$size")" "$(basename "$path")"
     done
     rm -f "$tmp"
     if [ "$count" -gt 50 ]; then
@@ -631,11 +690,18 @@ menu_list_music() {
 menu_open_dir() {
   ensure_dirs
   echo ""
-  log_info "$(_ "Thư mục nhạc: " "Music folder: ")$MUSIC_DIR"
+  log_info "$(_ "Thư mục tải mặc định: " "Default download folder: ")$MUSIC_DIR"
   local count
-  count="$(find "$MUSIC_DIR" -type f -iname '*.mp3' 2>/dev/null | wc -l | tr -d ' ')"
-  echo "$(_ "Số file MP3: " "Number of MP3 files: ")$count"
-  ls -lh "$MUSIC_DIR" 2>/dev/null | head -n 20
+  count="$(find_mp3_files | wc -l | tr -d ' ')"
+  local d c
+  while IFS= read -r d; do
+    c="$(find -L "$d" -type f -iname '*.mp3' 2>/dev/null | wc -l | tr -d ' ')"
+    echo "  $d: $c $(_ "file" "files")"
+    ls -lh "$d" 2>/dev/null | tail -n +2 | head -n 10
+  done <<EOF
+$(music_dirs)
+EOF
+  echo "$(_ "Tổng số file MP3: " "Total MP3 files: ")$count"
   # termux-open chỉ mở được file, không mở được thư mục trên Android,
   # nên gọi termux-open "$MUSIC_DIR" sẽ lặng lẽ thất bại và không làm gì.
   # Vì vậy phải kiểm tra mã trả về, nếu thất bại thì báo rõ và mở file
@@ -649,18 +715,15 @@ menu_open_dir() {
       log_ok "$(_ "Đã mở thư mục nhạc." "Opened the music folder.")"
       return 0
     fi
-    log_warn "$(_ "termux-open không mở được thư mục trên Android (nó chỉ mở được file). Mở bằng app Files của máy, tới đường dẫn trên." "termux-open cannot open a folder on Android (it only opens files). Open it with your Files app, at the path above.")"
+    log_warn "$(_ "termux-open không mở được thư mục trên Android (nó chỉ mở được file). Mở bằng app Files của máy: Files > Nhạc (Music), hoặc tới đường dẫn trên." "termux-open cannot open a folder on Android (it only opens files). Open it with your Files app: Files > Music, or go to the path above.")"
   else
-    echo "$(_ "Chưa có termux-open (cần app Termux:API). Mở bằng trình quản lý file của máy, tới đường dẫn trên." "termux-open is not available (needs the Termux:API app). Open it with your file manager, at the path above.")"
+    echo "$(_ "Chưa có termux-open (cần app Termux:API). Mở bằng trình quản lý file của máy: Files > Nhạc (Music), hoặc tới đường dẫn trên." "termux-open is not available (needs the Termux:API app). Open it with your file manager: Files > Music, or go to the path above.")"
     echo "$(_ "Hoặc trong Termux gõ: " "Or in Termux run: ")cd \"$MUSIC_DIR\" && ls -lh"
     return 0
   fi
   if [ "$count" -gt 0 ]; then
     local newest
-    newest="$(find "$MUSIC_DIR" -type f -iname '*.mp3' -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -n1)"
-    if [ -z "$newest" ]; then
-      newest="$(ls -t "$MUSIC_DIR"/*.mp3 2>/dev/null | head -n1)"
-    fi
+    newest="$(newest_mp3)"
     if [ -n "$newest" ]; then
       echo ""
       log_info "$(_ "File mới nhất: " "Newest file: ")$(basename "$newest")"
