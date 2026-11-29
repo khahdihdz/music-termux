@@ -1,5 +1,7 @@
 # mp3 — Tải nhạc MP3 trên Termux / Download MP3 on Termux
 
+![MP3 Termux thumbnail](thumbnail.jpg)
+
 > **Landing page:** https://khahdihdz.github.io/music-termux/
 > **Trang giới thiệu:** https://khahdihdz.github.io/music-termux/
 
