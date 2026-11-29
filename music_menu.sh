@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.2"
+APP_VERSION="1.2.3"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -54,12 +54,16 @@ _() {
 # Logo menu: chữ MP3 khối + nốt nhạc, hiện mỗi lần mở menu, lần đầu chạy và --help
 # Menu logo: block-letter MP3 + music notes, shown on every menu open, first run and --help
 show_logo() {
+  # Chữ số 3 đúng: hàng 4 là ╚═══██╗ (cạnh phải), hàng 5 là ██████╔╝ (đáy cong phải).
+  # Bản 1.2.1 dùng ██╔═══╝ + ███████╗ ở 2 hàng này, đó chính là chữ số 2, nên logo hiện MP2.
+  # Correct digit 3: row 4 is ╚═══██╗ (right side), row 5 is ██████╔╝ (bottom curve).
+  # v1.2.1 used ██╔═══╝ + ███████╗ there, which is exactly digit 2, so the logo read MP2.
   printf "${GREEN}%s${NC}\n" "  ███╗   ███╗██████╗ ██████╗ "
   printf "${GREEN}%s${NC}\n" "  ████╗ ████║██╔══██╗╚════██╗"
   printf "${GREEN}%s${NC}\n" "  ██╔████╔██║██████╔╝ █████╔╝"
-  printf "${GREEN}%s${NC}\n" "  ██║╚██╔╝██║██╔═══╝ ██╔═══╝ "
-  printf "${GREEN}%s${NC}\n" "  ██║ ╚═╝ ██║██║     ███████╗"
-  printf "${GREEN}%s${NC}\n" "  ╚═╝     ╚═╝╚═╝     ╚══════╝"
+  printf "${GREEN}%s${NC}\n" "  ██║╚██╔╝██║██╔═══╝ ╚═══██╗ "
+  printf "${GREEN}%s${NC}\n" "  ██║ ╚═╝ ██║██║     ██████╔╝"
+  printf "${GREEN}%s${NC}\n" "  ╚═╝     ╚═╝╚═╝     ╚═════╝ "
   printf "${CYAN}%s${NC}\n" "  ♪ MP3 TERMUX ♫ — $(_ "Tải nhạc MP3 trên Termux" "Download MP3 on Termux")"
   printf "%s\n" "  v$APP_VERSION | $REPO | $LANG"
 }
