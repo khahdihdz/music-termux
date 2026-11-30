@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.10"
+APP_VERSION="1.2.11"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -414,6 +414,84 @@ is_zing_nct() {
   esac
 }
 
+# Lấy tên bài từ trang Zing MP3 / NhacCuaTui bằng curl, không dùng yt-dlp:
+# yt-dlp không có extractor cho 2 trang này nên --get-title cũng lỗi
+# "Unsupported URL" giống như tải trực tiếp. Trang NCT/Zing vẫn trả HTML
+# tĩnh với og:title / <title> khi dùng User-Agent của trình duyệt.
+# Get the track title from a Zing MP3 / NhacCuaTui page with curl, not
+# yt-dlp: yt-dlp has no extractor for these sites, so --get-title fails
+# with the same "Unsupported URL" as the direct download. Their pages
+# still return static HTML with og:title / <title> for a browser UA.
+get_page_title() {
+  local url="$1" html="" title=""
+  html="$(curl -fsSL --compressed --max-time 20 -A "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36" "$url" 2>/dev/null | tr '\n' ' ')"
+  [ -z "$html" ] && return 1
+  title="$(printf '%s' "$html" | grep -o -i '<meta property="og:title" content="[^"]*"' | head -n1 | sed 's/.*content="//; s/"$//')"
+  if [ -z "$title" ]; then
+    title="$(printf '%s' "$html" | grep -o -i '<meta content="[^"]*" property="og:title"' | head -n1 | sed 's/^<meta content="//; s/" property="og:title"$//')"
+  fi
+  if [ -z "$title" ]; then
+    title="$(printf '%s' "$html" | grep -o -i '<title>[^<]*</title>' | head -n1 | sed 's/<[^>]*>//g')"
+  fi
+  if [ -z "$title" ]; then
+    title="$(printf '%s' "$html" | grep -o '"name":"[^"]*"' | head -n1 | cut -d'"' -f4)"
+  fi
+  [ -z "$title" ] && return 1
+  printf '%s' "$title"
+}
+
+# Suy tên bài từ đường dẫn link, dùng khi không lấy được tên từ trang:
+# link Zing có dạng .../bai-hat/Thiep-Hong-Sai-Ten/Z8AU6DAU.html, đoạn
+# chứa dấu gạch ngang là tên bài không dấu. Link NCT chỉ có mã ID nên
+# không suy ra được, hàm trả rỗng trong trường hợp đó.
+# Guess the track title from the link path, used when the page gives no
+# title: a Zing link looks like .../bai-hat/Thiep-Hong-Sai-Ten/Z8AU6DAU.html,
+# where the dashed segment is the unaccented song name. An NCT link only
+# carries an ID, so this returns empty for it.
+slug_title_from_url() {
+  local url="$1" path="" seg="" best="" old_ifs="$IFS"
+  path="${url#*://*/}"
+  path="${path%%\?*}"
+  path="${path%%\#*}"
+  IFS='/'
+  for seg in $path; do
+    seg="${seg%.html}"
+    case "$seg" in
+      *-*)
+        case "$seg" in
+          *[!A-Za-z0-9-]*) ;;
+          *) best="$seg" ;;
+        esac
+        ;;
+    esac
+  done
+  IFS="$old_ifs"
+  [ -z "$best" ] && return 1
+  printf '%s' "$best" | tr '-' ' ' | sed 's/^ *//; s/ *$//'
+}
+
+# Dọn tên bài để tìm trên YouTube: bỏ hậu tố trang web, bỏ tiền tố thừa,
+# giải mã HTML entities, cắt khoảng trắng thừa.
+# Clean a track title for YouTube search: strip site suffixes and extra
+# prefixes, decode HTML entities, trim whitespace.
+clean_track_title() {
+  printf '%s' "$1" | sed \
+    -e 's/ *- *mp3 download.*$//' \
+    -e 's/ *| *lyric.*$//' \
+    -e 's/ *| *NhacCuaTui.*$//' \
+    -e 's/ *- *NhacCuaTui.*$//' \
+    -e 's/ *| *Zing MP3.*$//' \
+    -e 's/ *- *Zing MP3.*$//' \
+    -e 's/ *| *ZingMP3.*$//' \
+    -e 's/^Nghe bài hát *//' \
+    -e 's/&amp;/\&/g' \
+    -e "s/&#39;/'/g" \
+    -e 's/&quot;/"/g' \
+    -e 's/&lt;/</g' \
+    -e 's/&gt;/>/g' \
+    -e 's/^ *//; s/ *$//'
+}
+
 # Tải theo link, có fallback sang YouTube nếu Zing MP3 / NhacCuaTui chặn
 download_link_with_fallback() {
   local url="$1"
@@ -440,14 +518,42 @@ download_link_with_fallback() {
 
   log_err "$(_ "Tải link gốc thất bại." "Failed to download the original link.")"
   if is_zing_nct "$url"; then
-    local title=""
+    local title="" raw_title="" title_note=""
+    # Lớp 1: yt-dlp --get-title, chạy với Zing thường và SoundCloud.
+    # Lớp 2: đọc og:title / <title> trong HTML, chạy với NhacCuaTui.
+    # Zing trả vỏ trang JS nên og:title chỉ là tên chung của trang, bỏ đi.
+    # Lớp 3: suy tên từ đoạn slug trong link, chạy với bài Zing VIP
+    # (yt-dlp --get-title cũng lỗi VIP, HTML thì không có tên bài).
+    # Layer 1: yt-dlp --get-title, works for regular Zing and SoundCloud.
+    # Layer 2: og:title / <title> from the page HTML, works for NhacCuaTui.
+    # Zing serves a JS shell, so its og:title is just the generic site
+    # title — discard it. Layer 3: guess the title from the link slug,
+    # for VIP Zing songs (--get-title fails with VIP too, and the HTML
+    # has no title).
     title="$(yt-dlp --no-warnings --get-title "$url" 2>/dev/null | head -n1)"
+    title="$(clean_track_title "$title")"
     if [ -z "$title" ]; then
-      log_err "$(_ "Không lấy được tên bài từ link Zing MP3 / NhacCuaTui nên không fallback được." "Could not get the track title from the Zing MP3 / NhacCuaTui link, so fallback is not possible.")"
-      return 1
+      raw_title="$(get_page_title "$url" 2>/dev/null)"
+      title="$(clean_track_title "$raw_title")"
+      case "$title" in
+        "Zing MP3 - Nghe nhạc mới"*|"Zing MP3") title="" ;;
+      esac
+    fi
+    if [ -z "$title" ]; then
+      title="$(slug_title_from_url "$url")"
+      [ -n "$title" ] && title_note="$(_ " (suy ra từ link, không dấu)" " (guessed from the link, no accents)")"
+    fi
+    if [ -z "$title" ]; then
+      log_warn "$(_ "Không lấy được tên bài từ link, nhập tay để tìm trên YouTube." "Could not get the track title from the link, enter it manually to search on YouTube.")"
+      read -r -p "$(_ "Nhập tên bài + ca sĩ (để trống để hủy): " "Enter track + artist (empty to cancel): ")" title
+      title="$(clean_track_title "$title")"
+      if [ -z "$title" ]; then
+        log_err "$(_ "Không có tên bài nên không fallback được." "No track title, so fallback is not possible.")"
+        return 1
+      fi
     fi
     echo ""
-    log_warn "$(_ "Tìm thấy tên bài: " "Found track title: ")$title"
+    log_warn "$(_ "Tìm thấy tên bài: " "Found track title: ")$title$title_note"
     read -r -p "$(_ "Tìm trên YouTube và tải? [y/N]: " "Search on YouTube and download? [y/N]: ")" ans
     case "$ans" in
       y|Y)
