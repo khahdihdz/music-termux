@@ -5,11 +5,11 @@
 > **Landing page:** https://khahdihdz.github.io/music-termux/
 > **Trang giới thiệu:** https://khahdihdz.github.io/music-termux/
 
-Menu Termux tải nhạc MP3 về máy từ **YouTube, Zing MP3, NhacCuaTui, SoundCloud**.
+Menu Termux tải nhạc MP3 về máy từ **YouTube, SoundCloud**.
 Video YouTube tự chuyển sang MP3, không lưu file video.
 Song ngữ **Tiếng Việt / English** — lần đầu mở sẽ hỏi ngôn ngữ.
 
-A Termux menu to download MP3 music from **YouTube, Zing MP3, NhacCuaTui and SoundCloud**.
+A Termux menu to download MP3 music from **YouTube and SoundCloud**.
 YouTube videos auto-convert to MP3, no video file is saved.
 Bilingual **Vietnamese / English** — it asks for your language on first run.
 
@@ -83,7 +83,7 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 - Mỗi lần mở menu `mp3`, script tự kiểm tra phiên bản mới trên GitHub, tối đa 1 lần/ngày. Không có mạng thì bỏ qua lặng lẽ, không làm phiền.
 - Có bản mới sẽ hỏi `Cập nhật ngay? [y/N]` — chỉ cập nhật khi bạn gõ `y`, không tự cập nhật lén.
 - Cập nhật xong, script tự mở lại bằng bản mới (không quay lại menu cũ). Bản cũ giữ số phiên bản cũ trong bộ nhớ, nên quay lại menu cũ sẽ vẫn hiện số cũ dù file trên đĩa đã mới — đó là lỗi đã sửa ở v1.2.2.
-- **Link Zing MP3 / NhacCuaTui tải gốc thất bại thì fallback sang YouTube:** yt-dlp không có extractor cho NhacCuaTui, còn bài Zing chỉ dành cho tài khoản VIP thì yt-dlp cũng lỗi. Script lấy tên bài theo 4 lớp: `yt-dlp --get-title`, đọc `og:title` / `<title>` trong HTML trang, suy tên từ đoạn slug trong link Zing (không dấu), cuối cùng hỏi người dùng nhập tay tên bài + ca sĩ. Tìm được tên thì hỏi trước khi tìm và tải bản đó trên YouTube.
+- **Zing MP3 / NhacCuaTui đã bỏ từ v1.2.12:** yt-dlp không có extractor cho NhacCuaTui, còn bài Zing chỉ dành cho tài khoản VIP nên 2 nguồn này không tải được. Dán link Zing / NCT vào mục 1 sẽ báo rõ "không còn được hỗ trợ" và hỏi có tìm bài đó trên YouTube ở mục 3 không; chạy `mp3 <link>` với link Zing / NCT cũng báo lỗi rõ ràng thay vì lỗi yt-dlp khó hiểu.
 - **Lỗi `bash: .../usr/bin/mp3: No such file or directory` sau khi cập nhật lên 1.2.7+:** từ v1.2.7, lệnh `mp3` chuyển từ `$PREFIX/bin` sang `$HOME/.local/bin`. Cửa sổ Termux đang mở còn nhớ đường dẫn cũ trong bảng hash của bash, nên gõ `mp3` sẽ báo lỗi dù file mới đã có. Sửa bằng: `hash -r` rồi gõ lại `mp3` (hoặc đóng mở lại Termux). `hash -r` trong script cài đặt chỉ xóa hash của chính script, không xóa được hash của shell đang mở.
 - **Bash `.../usr/bin/mp3: No such file or directory` error after updating to 1.2.7+:** since v1.2.7, the `mp3` command moved from `$PREFIX/bin` to `$HOME/.local/bin`. The open Termux window still remembers the old path in bash's hash table, so typing `mp3` fails even though the new file exists. Fix with: `hash -r` then type `mp3` again (or close and reopen Termux). `hash -r` inside the installer only clears the installer's own hash, not the open shell's.
 - Từ v1.2.7, lệnh `mp3` được cài ở `$HOME/.local/bin` (trong `$HOME`), cập nhật không sinh file ngoài `$HOME`: file tạm dùng `$HOME/.cache/mp3`, `yt-dlp` cài bằng `pip --user` vào `$HOME/.local`, bản cũ ở `$PREFIX/bin` được xóa khi cập nhật. Sau khi cập nhật lên 1.2.7 lần đầu, đóng mở lại Termux một lần để `$HOME/.local/bin` vào PATH (đã thêm vào `~/.bashrc`). Ngoại lệ: `ffmpeg` / `python` cài bằng `pkg` là gói hệ thống, vẫn nằm ở `$PREFIX` vì không cài được vào `$HOME`.
@@ -100,7 +100,7 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 
 Menu:
 
-1. Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud)
+1. Tải nhạc theo link (SoundCloud / YouTube)
 2. Tải nhạc từ YouTube theo link video / Shorts
 3. Tìm kiếm nhạc trên YouTube và tải (hiện 10 kết quả để chọn)
 4. Tải playlist YouTube / album theo link
@@ -120,7 +120,7 @@ e. Thoát (gõ e, không cần nhập số)
 - Hỗ trợ link `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - Tìm kiếm YouTube: `ytsearch10:<tên bài + ca sĩ>`, chọn 1, nhiều số, hoặc `all`.
 - Nhúng metadata và thumbnail làm ảnh bìa MP3.
-- Zing MP3 / NhacCuaTui chặn tải trực tiếp: tự động fallback tìm trên YouTube bằng tên bài, hỏi xác nhận trước khi tải.
+- Zing MP3 / NhacCuaTui không còn được hỗ trợ từ v1.2.12 (yt-dlp không tải được link NCT, bài Zing chỉ dành cho VIP): dán link Zing / NCT sẽ báo rõ và gợi ý tìm bài đó trên YouTube ở mục 3.
 - Playlist: bài lỗi bị bỏ qua, tiếp tục bài sau, cuối cùng báo số thành công / thất bại.
 - Tên file cắt tối đa 100 byte, loại ký tự cấm, giới hạn dưới 255 byte để không lỗi trên Android.
 - Ngôn ngữ lưu ở `~/.config/mp3/config`, mặc định Tiếng Việt, đổi ở mục 9 hoặc bằng `mp3 --lang en`.
@@ -201,7 +201,7 @@ mp3 <link>           # Download 1 link now, without opening the menu
 
 Menu:
 
-1. Download music by link (Zing MP3 / NhacCuaTui / SoundCloud)
+1. Download music by link (SoundCloud / YouTube)
 2. Download music from YouTube by video / Shorts link
 3. Search music on YouTube and download (10 results to choose from)
 4. Download a YouTube playlist / album by link
@@ -221,7 +221,7 @@ e. Exit (type e, no number needed)
 - Supports `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - YouTube search: `ytsearch10:<track + artist>`, choose one, several, or `all`.
 - Metadata and thumbnail embedded as MP3 cover art.
-- Zing MP3 / NhacCuaTui blocking direct download: auto-fallback to the same track on YouTube, asks before downloading.
+- Zing MP3 / NhacCuaTui are no longer supported since v1.2.12 (yt-dlp cannot download NCT links, Zing songs are VIP-only): pasting a Zing / NCT link reports that clearly and suggests searching the track on YouTube in item 3.
 - Playlist: failed tracks are skipped, the next track continues, succeeded / failed count at the end.
 - Filenames trimmed to 100 bytes, forbidden characters removed, under 255 bytes so they never fail on Android.
 - Language saved in `~/.config/mp3/config`, default Vietnamese, change in item 9 or with `mp3 --lang en`.
@@ -268,9 +268,14 @@ No git, no token, no `gh` command.
 1. `mp3` → lần đầu chọn `2` (English) rồi chọn `9` đổi lại `1` (Tiếng Việt) → kiểm tra menu đổi ngôn ngữ ngay.
 2. `mp3` → chọn 2, dán 1 link video YouTube → kiểm tra có file MP3 trong `~/storage/music`, không còn file video.
 3. `mp3` → chọn 3, nhập tên bài + ca sĩ → chọn 1 số → kiểm tra file MP3.
-4. `mp3` → chọn 1, dán 1 link Zing MP3 → nếu link gốc lỗi, kiểm tra có hỏi fallback YouTube không.
+4. `mp3` → chọn 1, dán 1 link Zing MP3 hoặc NhacCuaTui → kiểm tra báo "không còn được hỗ trợ" và hỏi có tìm trên YouTube ở mục 3 không.
 5. `go-mp3` → gõ `y` → kiểm tra `which mp3` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
 6. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.
+
+## Changelog / Nhật ký thay đổi
+
+- **v1.2.12** — Loại bỏ Zing MP3 / NhacCuaTui vì không hỗ trợ: yt-dlp không có extractor cho NhacCuaTui, bài Zing chỉ dành cho tài khoản VIP. Bỏ toàn bộ fallback lấy tên bài (yt-dlp `--get-title`, đọc HTML trang, suy từ slug, nhập tay). Dán link Zing / NCT vào mục 1 hoặc chạy `mp3 <link>` sẽ báo rõ "không còn được hỗ trợ" và gợi ý tìm bài đó trên YouTube ở mục 3. / Removed Zing MP3 / NhacCuaTui (unsupported: no yt-dlp extractor for NhacCuaTui, Zing songs are VIP-only). Removed the whole title fallback; pasting a Zing / NCT link now reports "no longer supported" and suggests searching the track on YouTube in item 3.
+- **v1.2.11** — Link Zing MP3 / NhacCuaTui lỗi vẫn fallback được sang YouTube: lấy tên bài theo 3 lớp (yt-dlp `--get-title`, đọc `og:title`/`<title>` của trang, suy từ slug trong link — ví dụ slug Zing `Thiep-Hong-Sai-Ten` → "Thiep Hong Sai Ten"), nếu vẫn không lấy được thì nhập tên tay để tìm trên YouTube. / Zing MP3 / NhacCuaTui links that fail now still fall back to YouTube: 3-layer title extraction (yt-dlp `--get-title`, page `og:title`/`<title>`, slug inference), with manual name entry as last resort.
 
 ## Giấy phép / License
 

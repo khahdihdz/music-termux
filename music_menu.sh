@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# mp3 - Menu Termux tải nhạc MP3 từ YouTube, Zing MP3, NhacCuaTui, SoundCloud
-# MP3 - Termux menu to download MP3 from YouTube, Zing MP3, NhacCuaTui, SoundCloud
+# mp3 - Menu Termux tải nhạc MP3 từ YouTube, SoundCloud
+# MP3 - Termux menu to download MP3 from YouTube, SoundCloud
 # Repo: khahdihdz/music-termux
 # Chạy bằng lệnh ngắn: mp3 (sau khi cài bằng install.sh)
 # Run with the short command: mp3 (after installing with install.sh)
@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.11"
+APP_VERSION="1.2.12"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -407,93 +407,24 @@ download_playlist() {
     "$url"
 }
 
-is_zing_nct() {
+# Zing MP3 và NhacCuaTui đã bỏ từ v1.2.12: yt-dlp không tải được link
+# NhacCuaTui (không có extractor), bài Zing chỉ dành cho tài khoản VIP.
+# Zing MP3 and NhacCuaTui were removed in v1.2.12: yt-dlp cannot download
+# NhacCuaTui links (no extractor), and Zing songs are VIP-only.
+is_unsupported_source() {
   case "$1" in
     *zingmp3*|*zing.mp3*|*nhaccuatui*|*nct*) return 0 ;;
     *) return 1 ;;
   esac
 }
 
-# Lấy tên bài từ trang Zing MP3 / NhacCuaTui bằng curl, không dùng yt-dlp:
-# yt-dlp không có extractor cho 2 trang này nên --get-title cũng lỗi
-# "Unsupported URL" giống như tải trực tiếp. Trang NCT/Zing vẫn trả HTML
-# tĩnh với og:title / <title> khi dùng User-Agent của trình duyệt.
-# Get the track title from a Zing MP3 / NhacCuaTui page with curl, not
-# yt-dlp: yt-dlp has no extractor for these sites, so --get-title fails
-# with the same "Unsupported URL" as the direct download. Their pages
-# still return static HTML with og:title / <title> for a browser UA.
-get_page_title() {
-  local url="$1" html="" title=""
-  html="$(curl -fsSL --compressed --max-time 20 -A "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36" "$url" 2>/dev/null | tr '\n' ' ')"
-  [ -z "$html" ] && return 1
-  title="$(printf '%s' "$html" | grep -o -i '<meta property="og:title" content="[^"]*"' | head -n1 | sed 's/.*content="//; s/"$//')"
-  if [ -z "$title" ]; then
-    title="$(printf '%s' "$html" | grep -o -i '<meta content="[^"]*" property="og:title"' | head -n1 | sed 's/^<meta content="//; s/" property="og:title"$//')"
-  fi
-  if [ -z "$title" ]; then
-    title="$(printf '%s' "$html" | grep -o -i '<title>[^<]*</title>' | head -n1 | sed 's/<[^>]*>//g')"
-  fi
-  if [ -z "$title" ]; then
-    title="$(printf '%s' "$html" | grep -o '"name":"[^"]*"' | head -n1 | cut -d'"' -f4)"
-  fi
-  [ -z "$title" ] && return 1
-  printf '%s' "$title"
+unsupported_source_message() {
+  log_err "$(_ "Zing MP3 / NhacCuaTui không còn được hỗ trợ (yt-dlp không tải được link NhacCuaTui, bài Zing chỉ dành cho tài khoản VIP). Tìm bài đó trên YouTube ở mục 3 thay vì dán link này." "Zing MP3 / NhacCuaTui are no longer supported (yt-dlp cannot download NhacCuaTui links, and Zing songs are VIP-only). Search for the track on YouTube in item 3 instead of pasting this link.")"
 }
 
-# Suy tên bài từ đường dẫn link, dùng khi không lấy được tên từ trang:
-# link Zing có dạng .../bai-hat/Thiep-Hong-Sai-Ten/Z8AU6DAU.html, đoạn
-# chứa dấu gạch ngang là tên bài không dấu. Link NCT chỉ có mã ID nên
-# không suy ra được, hàm trả rỗng trong trường hợp đó.
-# Guess the track title from the link path, used when the page gives no
-# title: a Zing link looks like .../bai-hat/Thiep-Hong-Sai-Ten/Z8AU6DAU.html,
-# where the dashed segment is the unaccented song name. An NCT link only
-# carries an ID, so this returns empty for it.
-slug_title_from_url() {
-  local url="$1" path="" seg="" best="" old_ifs="$IFS"
-  path="${url#*://*/}"
-  path="${path%%\?*}"
-  path="${path%%\#*}"
-  IFS='/'
-  for seg in $path; do
-    seg="${seg%.html}"
-    case "$seg" in
-      *-*)
-        case "$seg" in
-          *[!A-Za-z0-9-]*) ;;
-          *) best="$seg" ;;
-        esac
-        ;;
-    esac
-  done
-  IFS="$old_ifs"
-  [ -z "$best" ] && return 1
-  printf '%s' "$best" | tr '-' ' ' | sed 's/^ *//; s/ *$//'
-}
-
-# Dọn tên bài để tìm trên YouTube: bỏ hậu tố trang web, bỏ tiền tố thừa,
-# giải mã HTML entities, cắt khoảng trắng thừa.
-# Clean a track title for YouTube search: strip site suffixes and extra
-# prefixes, decode HTML entities, trim whitespace.
-clean_track_title() {
-  printf '%s' "$1" | sed \
-    -e 's/ *- *mp3 download.*$//' \
-    -e 's/ *| *lyric.*$//' \
-    -e 's/ *| *NhacCuaTui.*$//' \
-    -e 's/ *- *NhacCuaTui.*$//' \
-    -e 's/ *| *Zing MP3.*$//' \
-    -e 's/ *- *Zing MP3.*$//' \
-    -e 's/ *| *ZingMP3.*$//' \
-    -e 's/^Nghe bài hát *//' \
-    -e 's/&amp;/\&/g' \
-    -e "s/&#39;/'/g" \
-    -e 's/&quot;/"/g' \
-    -e 's/&lt;/</g' \
-    -e 's/&gt;/>/g' \
-    -e 's/^ *//; s/ *$//'
-}
-
-# Tải theo link, có fallback sang YouTube nếu Zing MP3 / NhacCuaTui chặn
-download_link_with_fallback() {
+# Tải theo link (YouTube / SoundCloud)
+# Download by link (YouTube / SoundCloud)
+download_link() {
   local url="$1"
   local is_playlist=0
   case "$url" in
@@ -516,74 +447,27 @@ download_link_with_fallback() {
     return 0
   fi
 
-  log_err "$(_ "Tải link gốc thất bại." "Failed to download the original link.")"
-  if is_zing_nct "$url"; then
-    local title="" raw_title="" title_note=""
-    # Lớp 1: yt-dlp --get-title, chạy với Zing thường và SoundCloud.
-    # Lớp 2: đọc og:title / <title> trong HTML, chạy với NhacCuaTui.
-    # Zing trả vỏ trang JS nên og:title chỉ là tên chung của trang, bỏ đi.
-    # Lớp 3: suy tên từ đoạn slug trong link, chạy với bài Zing VIP
-    # (yt-dlp --get-title cũng lỗi VIP, HTML thì không có tên bài).
-    # Layer 1: yt-dlp --get-title, works for regular Zing and SoundCloud.
-    # Layer 2: og:title / <title> from the page HTML, works for NhacCuaTui.
-    # Zing serves a JS shell, so its og:title is just the generic site
-    # title — discard it. Layer 3: guess the title from the link slug,
-    # for VIP Zing songs (--get-title fails with VIP too, and the HTML
-    # has no title).
-    title="$(yt-dlp --no-warnings --get-title "$url" 2>/dev/null | head -n1)"
-    title="$(clean_track_title "$title")"
-    if [ -z "$title" ]; then
-      raw_title="$(get_page_title "$url" 2>/dev/null)"
-      title="$(clean_track_title "$raw_title")"
-      case "$title" in
-        "Zing MP3 - Nghe nhạc mới"*|"Zing MP3") title="" ;;
-      esac
-    fi
-    if [ -z "$title" ]; then
-      title="$(slug_title_from_url "$url")"
-      [ -n "$title" ] && title_note="$(_ " (suy ra từ link, không dấu)" " (guessed from the link, no accents)")"
-    fi
-    if [ -z "$title" ]; then
-      log_warn "$(_ "Không lấy được tên bài từ link, nhập tay để tìm trên YouTube." "Could not get the track title from the link, enter it manually to search on YouTube.")"
-      read -r -p "$(_ "Nhập tên bài + ca sĩ (để trống để hủy): " "Enter track + artist (empty to cancel): ")" title
-      title="$(clean_track_title "$title")"
-      if [ -z "$title" ]; then
-        log_err "$(_ "Không có tên bài nên không fallback được." "No track title, so fallback is not possible.")"
-        return 1
-      fi
-    fi
-    echo ""
-    log_warn "$(_ "Tìm thấy tên bài: " "Found track title: ")$title$title_note"
-    read -r -p "$(_ "Tìm trên YouTube và tải? [y/N]: " "Search on YouTube and download? [y/N]: ")" ans
-    case "$ans" in
-      y|Y)
-        log_info "$(_ "Đang tìm trên YouTube: " "Searching on YouTube: ")$title"
-        if download_audio "ytsearch1:$title"; then
-          log_ok "$(_ "Tải bản YouTube xong. File lưu ở: " "YouTube version downloaded. File saved in: ")$MUSIC_DIR"
-          return 0
-        else
-          log_err "$(_ "Tải bản YouTube cũng thất bại." "Downloading the YouTube version also failed.")"
-          return 1
-        fi
-        ;;
-      *)
-        log_info "$(_ "Đã hủy fallback." "Fallback cancelled.")"
-        return 1
-        ;;
-    esac
-  fi
+  log_err "$(_ "Tải link thất bại." "Download failed.")"
   return 1
 }
 
 menu_download_link() {
   echo ""
-  log_info "$(_ "Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud / YouTube)" "Download music by link (Zing MP3 / NhacCuaTui / SoundCloud / YouTube)")"
+  log_info "$(_ "Tải nhạc theo link (SoundCloud / YouTube)" "Download music by link (SoundCloud / YouTube)")"
   read -r -p "$(_ "Dán link vào đây: " "Paste the link here: ")" url
   if [ -z "$url" ]; then
     log_err "$(_ "Link rỗng." "Link is empty.")"
     return 0
   fi
-  download_link_with_fallback "$url"
+  if is_unsupported_source "$url"; then
+    unsupported_source_message
+    read -r -p "$(_ "Tìm bài này trên YouTube theo tên? [y/N]: " "Search for this track on YouTube by name? [y/N]: ")" ans
+    case "$ans" in
+      y|Y) menu_search_youtube ;;
+    esac
+    return 0
+  fi
+  download_link "$url"
 }
 
 menu_download_youtube() {
@@ -676,7 +560,7 @@ menu_search_youtube() {
 
 menu_download_playlist() {
   echo ""
-  log_info "$(_ "Tải playlist YouTube / album Zing MP3 / NhacCuaTui theo link" "Download a YouTube playlist / Zing MP3 / NhacCuaTui album by link")"
+  log_info "$(_ "Tải playlist YouTube / album theo link" "Download a YouTube playlist / album by link")"
   read -r -p "$(_ "Dán link playlist / album vào đây: " "Paste the playlist / album link here: ")" url
   if [ -z "$url" ]; then
     log_err "$(_ "Link rỗng." "Link is empty.")"
@@ -929,7 +813,7 @@ show_menu() {
   echo "$(_ "Nhạc lưu ở: " "Music saved in: ")$MUSIC_DIR"
   echo "$(_ "Chất lượng: " "Quality: ")$(get_quality)"
   echo ""
-  echo "1. $(_ "Tải nhạc theo link (Zing MP3 / NhacCuaTui / SoundCloud)" "Download music by link (Zing MP3 / NhacCuaTui / SoundCloud)")"
+  echo "1. $(_ "Tải nhạc theo link (SoundCloud / YouTube)" "Download music by link (SoundCloud / YouTube)")"
   echo "2. $(_ "Tải nhạc từ YouTube theo link video / Shorts" "Download music from YouTube by video / Shorts link")"
   echo "3. $(_ "Tìm kiếm nhạc trên YouTube và tải" "Search music on YouTube and download")"
   echo "4. $(_ "Tải playlist YouTube / album theo link" "Download a YouTube playlist / album by link")"
@@ -959,7 +843,7 @@ print_help() {
   echo "  mp3 --check-update   Kiểm tra phiên bản mới / Check for updates"
   echo "  mp3 --update         Cập nhật lên bản mới nhất / Update to the latest version"
   echo "  mp3 --clear-cache    Xóa cache phiên bản rồi kiểm tra lại / Clear version cache and check again"
-  echo "  mp3 <link>           Tải ngay 1 link (YouTube / Zing MP3 / NhacCuaTui) / Download 1 link now"
+  echo "  mp3 <link>           Tải ngay 1 link (YouTube / SoundCloud) / Download 1 link now"
   echo ""
   echo "Nhạc lưu ở / Music saved in: $MUSIC_DIR"
   echo "Repo: https://github.com/$REPO"
@@ -991,12 +875,16 @@ main() {
         *) log_err "mp3 --lang vi | mp3 --lang en"; exit 1 ;;
       esac
       ;;
-    http*|*youtube.com*|*youtu.be*|*zingmp3*|*nhaccuatui*|*soundcloud.com*)
+    *zingmp3*|*zing.mp3*|*nhaccuatui*|*nct*)
+      unsupported_source_message
+      exit 1
+      ;;
+    http*|*youtube.com*|*youtu.be*|*soundcloud.com*)
       if ! check_deps; then
         log_err "$(_ "Thiếu yt-dlp hoặc ffmpeg. Chạy: mp3 rồi chọn mục 8 để cài." "Missing yt-dlp or ffmpeg. Run: mp3, then choose item 8 to install.")"
         exit 1
       fi
-      download_link_with_fallback "$1"
+      download_link "$1"
       exit $?
       ;;
     "") ;;
