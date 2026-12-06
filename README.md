@@ -76,6 +76,10 @@ mp3 --lang en        # Đặt ngôn ngữ English
 mp3 --check-update   # Kiểm tra phiên bản mới
 mp3 --update         # Cập nhật lên bản mới nhất
 mp3 <link>           # Tải ngay 1 link, không mở menu
+mp3 --queue          # Xem hàng đợi tải về
+mp3 --queue-add <link> # Thêm 1 link vào hàng đợi
+mp3 --queue-download # Tải tất cả trong hàng đợi
+mp3 --queue-clear    # Xóa toàn bộ hàng đợi
 ```
 
 ### Tự động kiểm tra & cập nhật / Auto-check & update
@@ -100,8 +104,8 @@ mp3 <link>           # Tải ngay 1 link, không mở menu
 
 Menu:
 
-1. Tải nhạc theo link (SoundCloud / YouTube)
-2. Tải nhạc từ YouTube theo link video / Shorts
+1. Tải nhạc theo link (YouTube / SoundCloud — video, Shorts, playlist) — gộp chung mục 1 và 2 cũ từ v1.3.0
+2. Hàng đợi tải về (mới từ v1.3.0): thêm nhiều link trước, tải lần lượt sau; xem / thêm / xóa 1 link / xóa hết / tải tất cả
 3. Tìm kiếm nhạc trên YouTube và tải (hiện 10 kết quả để chọn)
 4. Tải playlist YouTube / album theo link
 5. Chọn chất lượng MP3 mặc định: 128K / 192K / 320K / tốt nhất
@@ -119,6 +123,7 @@ e. Thoát (gõ e, không cần nhập số)
 - Chỉ tải audio, chuyển sang MP3 bằng yt-dlp + ffmpeg, không giữ file video, không để lại file `.webm` / `.part` thừa.
 - Hỗ trợ link `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - Tìm kiếm YouTube: `ytsearch10:<tên bài + ca sĩ>`, chọn 1, nhiều số, hoặc `all`.
+- Hàng đợi tải về (v1.3.0): dán nhiều link vào hàng đợi ở mục 2 (mỗi link 1 dòng, để trống để dừng), hàng đợi lưu ở `~/.config/mp3/queue.txt` nên thoát `mp3` mở lại vẫn còn; chọn "Tải tất cả" sẽ tải lần lượt từng link, link thành công tự xóa khỏi hàng đợi, link lỗi được giữ lại để thử lại. Link trùng sẽ bị bỏ qua. Cũng dùng được qua lệnh: `mp3 --queue`, `mp3 --queue-add <link>`, `mp3 --queue-download`, `mp3 --queue-clear`.
 - Nhúng metadata và thumbnail làm ảnh bìa MP3.
 - Zing MP3 / NhacCuaTui không còn được hỗ trợ từ v1.2.12 (yt-dlp không tải được link NCT, bài Zing chỉ dành cho VIP): dán link Zing / NCT sẽ báo rõ và gợi ý tìm bài đó trên YouTube ở mục 3.
 - Playlist: bài lỗi bị bỏ qua, tiếp tục bài sau, cuối cùng báo số thành công / thất bại.
@@ -189,6 +194,10 @@ mp3 --lang en        # Set English
 mp3 --check-update   # Check for updates
 mp3 --update         # Update to the latest version
 mp3 <link>           # Download 1 link now, without opening the menu
+mp3 --queue          # Show the download queue
+mp3 --queue-add <link> # Add 1 link to the queue
+mp3 --queue-download # Download everything in the queue
+mp3 --queue-clear    # Clear the whole queue
 ```
 
 ### Auto-check & update / Tự động kiểm tra & cập nhật
@@ -201,8 +210,8 @@ mp3 <link>           # Download 1 link now, without opening the menu
 
 Menu:
 
-1. Download music by link (SoundCloud / YouTube)
-2. Download music from YouTube by video / Shorts link
+1. Download music by link (YouTube / SoundCloud — video, Shorts, playlist) — old items 1 and 2 merged since v1.3.0
+2. Download queue (new in v1.3.0): add many links first, download them one by one later; view / add / remove 1 / clear all / download all
 3. Search music on YouTube and download (10 results to choose from)
 4. Download a YouTube playlist / album by link
 5. Choose default MP3 quality: 128K / 192K / 320K / best
@@ -220,6 +229,7 @@ e. Exit (type e, no number needed)
 - Audio only, converted to MP3 with yt-dlp + ffmpeg, no video kept, no leftover `.webm` / `.part` files.
 - Supports `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/playlist?list=`, `music.youtube.com`.
 - YouTube search: `ytsearch10:<track + artist>`, choose one, several, or `all`.
+- Download queue (v1.3.0): paste many links into the queue in item 2 (one per line, empty line to stop); the queue is saved in `~/.config/mp3/queue.txt`, so it survives exiting `mp3`. "Download all" downloads one by one, succeeded links are removed from the queue, failed links are kept for a retry, and duplicates are skipped. Also available as commands: `mp3 --queue`, `mp3 --queue-add <link>`, `mp3 --queue-download`, `mp3 --queue-clear`.
 - Metadata and thumbnail embedded as MP3 cover art.
 - Zing MP3 / NhacCuaTui are no longer supported since v1.2.12 (yt-dlp cannot download NCT links, Zing songs are VIP-only): pasting a Zing / NCT link reports that clearly and suggests searching the track on YouTube in item 3.
 - Playlist: failed tracks are skipped, the next track continues, succeeded / failed count at the end.
@@ -273,6 +283,8 @@ No git, no token, no `gh` command.
 6. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.
 
 ## Changelog / Nhật ký thay đổi
+
+- **v1.3.0** — Gộp chung mục 1 và mục 2 thành một mục "Tải nhạc theo link (YouTube / SoundCloud — video, Shorts, playlist)" duy nhất, tự nhận diện loại link. Bổ sung hàng đợi tải về ở mục 2: thêm nhiều link (mỗi link 1 dòng, chống trùng), xem / xóa 1 link / xóa toàn bộ, tải tất cả lần lượt — link thành công tự xóa, link lỗi giữ lại để thử lại; hàng đợi lưu bền ở `~/.config/mp3/queue.txt` và có thêm lệnh `mp3 --queue / --queue-add / --queue-download / --queue-clear`. Các mục 3–11 giữ nguyên số. / Merged old items 1 and 2 into one "Download by link (YouTube / SoundCloud — video, Shorts, playlist)" item that auto-detects the link type. Added a download queue in item 2: add many links (one per line, duplicates skipped), view / remove one / clear all, and download all one by one — succeeded links are removed, failed links are kept for a retry; the queue persists in `~/.config/mp3/queue.txt` and is also available via `mp3 --queue / --queue-add / --queue-download / --queue-clear`. Items 3–11 keep their numbers.
 
 - **v1.2.12** — Loại bỏ Zing MP3 / NhacCuaTui vì không hỗ trợ: yt-dlp không có extractor cho NhacCuaTui, bài Zing chỉ dành cho tài khoản VIP. Bỏ toàn bộ fallback lấy tên bài (yt-dlp `--get-title`, đọc HTML trang, suy từ slug, nhập tay). Dán link Zing / NCT vào mục 1 hoặc chạy `mp3 <link>` sẽ báo rõ "không còn được hỗ trợ" và gợi ý tìm bài đó trên YouTube ở mục 3. / Removed Zing MP3 / NhacCuaTui (unsupported: no yt-dlp extractor for NhacCuaTui, Zing songs are VIP-only). Removed the whole title fallback; pasting a Zing / NCT link now reports "no longer supported" and suggests searching the track on YouTube in item 3.
 - **v1.2.11** — Link Zing MP3 / NhacCuaTui lỗi vẫn fallback được sang YouTube: lấy tên bài theo 3 lớp (yt-dlp `--get-title`, đọc `og:title`/`<title>` của trang, suy từ slug trong link — ví dụ slug Zing `Thiep-Hong-Sai-Ten` → "Thiep Hong Sai Ten"), nếu vẫn không lấy được thì nhập tên tay để tìm trên YouTube. / Zing MP3 / NhacCuaTui links that fail now still fall back to YouTube: 3-layer title extraction (yt-dlp `--get-title`, page `og:title`/`<title>`, slug inference), with manual name entry as last resort.

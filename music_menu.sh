@@ -8,7 +8,7 @@
 set -o pipefail
 
 APP_NAME="mp3"
-APP_VERSION="1.2.12"
+APP_VERSION="1.3.0"
 REPO="khahdihdz/music-termux"
 RAW_BASE="https://raw.githubusercontent.com/khahdihdz/music-termux/main"
 VERSION_URL="$RAW_BASE/VERSION"
@@ -25,6 +25,7 @@ else
 fi
 CONFIG_DIR="$HOME/.config/mp3"
 CONFIG_FILE="$CONFIG_DIR/config"
+QUEUE_FILE="$CONFIG_DIR/queue.txt"
 # Mọi file tạm của script đều nằm trong $HOME: mktemp mặc định dùng /tmp
 # (nằm ngoài $HOME trên Termux), nên đặt TMPDIR vào $HOME/.cache/mp3.
 # All temporary files stay inside $HOME: mktemp defaults to /tmp (outside
@@ -422,8 +423,12 @@ unsupported_source_message() {
   log_err "$(_ "Zing MP3 / NhacCuaTui không còn được hỗ trợ (yt-dlp không tải được link NhacCuaTui, bài Zing chỉ dành cho tài khoản VIP). Tìm bài đó trên YouTube ở mục 3 thay vì dán link này." "Zing MP3 / NhacCuaTui are no longer supported (yt-dlp cannot download NhacCuaTui links, and Zing songs are VIP-only). Search for the track on YouTube in item 3 instead of pasting this link.")"
 }
 
-# Tải theo link (YouTube / SoundCloud)
-# Download by link (YouTube / SoundCloud)
+# Tải theo link (YouTube / SoundCloud) — từ v1.3.0 gộp chung mục 1 và mục 2 cũ:
+# một mục duy nhất nhận mọi link YouTube (video / Shorts / music.youtube.com),
+# SoundCloud và playlist, tự nhận diện loại link.
+# Download by link (YouTube / SoundCloud) — since v1.3.0 the old items 1 and 2
+# are merged: one item accepts every YouTube link (video / Shorts /
+# music.youtube.com), SoundCloud and playlists, auto-detecting the link type.
 download_link() {
   local url="$1"
   local is_playlist=0
@@ -453,7 +458,7 @@ download_link() {
 
 menu_download_link() {
   echo ""
-  log_info "$(_ "Tải nhạc theo link (SoundCloud / YouTube)" "Download music by link (SoundCloud / YouTube)")"
+  log_info "$(_ "Tải nhạc theo link (YouTube / SoundCloud — video, Shorts, playlist đều dán vào đây)" "Download music by link (YouTube / SoundCloud — video, Shorts and playlist links all go here)")"
   read -r -p "$(_ "Dán link vào đây: " "Paste the link here: ")" url
   if [ -z "$url" ]; then
     log_err "$(_ "Link rỗng." "Link is empty.")"
@@ -471,25 +476,172 @@ menu_download_link() {
 }
 
 menu_download_youtube() {
-  echo ""
-  log_info "$(_ "Tải nhạc từ YouTube theo link video / Shorts (tự chuyển sang MP3, không lưu video)" "Download music from YouTube by video / Shorts link (auto-converts to MP3, no video saved)")"
-  read -r -p "$(_ "Dán link YouTube vào đây: " "Paste the YouTube link here: ")" url
-  if [ -z "$url" ]; then
-    log_err "$(_ "Link rỗng." "Link is empty.")"
-    return 0
+  # Đã gộp vào menu_download_link từ v1.3.0, giữ hàm này để tương thích.
+  # Merged into menu_download_link since v1.3.0, kept for compatibility.
+  menu_download_link
+}
+
+
+# --- Hàng đợi tải về / Download queue (v1.3.0) ---
+# Hàng đợi lưu ở $QUEUE_FILE (~/.config/mp3/queue.txt), mỗi link 1 dòng,
+# nên thoát mp3 rồi mở lại hàng đợi vẫn còn. Tải tất cả: tải lần lượt từng
+# link, link thành công tự xóa khỏi hàng đợi, link lỗi được giữ lại để thử lại.
+# The queue is stored in $QUEUE_FILE (~/.config/mp3/queue.txt), one link per
+# line, so it survives exiting mp3. Download-all processes links one by one:
+# succeeded links are removed, failed links are kept for a retry.
+queue_count() {
+  # Không dùng grep -c: file rỗng thì grep in "0" nhưng thoát lỗi 1, thêm || echo 0 sẽ thành "0 0".
+  # Do not use grep -c: on an empty file grep prints "0" but exits 1, so || echo 0 would print "0 0".
+  if [ -f "$QUEUE_FILE" ]; then awk 'END { print NR + 0 }' "$QUEUE_FILE" 2>/dev/null || echo 0; else echo 0; fi
+}
+
+queue_add_url() {
+  local url="$1"
+  [ -z "$url" ] && return 1
+  if is_unsupported_source "$url"; then
+    unsupported_source_message
+    return 1
   fi
   case "$url" in
-    *youtube.com*|*youtu.be*|*music.youtube.com*) ;;
-    *)
-      log_warn "$(_ "Link này không giống link YouTube, vẫn thử tải." "This does not look like a YouTube link, trying anyway.")"
-      ;;
+    http://*|https://*) ;;
+    *) log_warn "$(_ "Bỏ qua, không giống link: " "Skipping, not a link: ")$url"; return 1 ;;
   esac
-  log_info "$(_ "Đang tải audio từ YouTube..." "Downloading audio from YouTube...")"
-  if download_audio "$url"; then
-    log_ok "$(_ "Tải xong. File MP3 lưu ở: " "Downloaded. MP3 file saved in: ")$MUSIC_DIR"
-  else
-    log_err "$(_ "Tải thất bại. Kiểm tra lại link, video có đang live không, hoặc mạng có ổn không." "Download failed. Check the link, whether the video is live, or your network.")"
+  mkdir -p "$CONFIG_DIR" 2>/dev/null
+  if [ -f "$QUEUE_FILE" ] && grep -Fxq "$url" "$QUEUE_FILE" 2>/dev/null; then
+    log_warn "$(_ "Link đã có trong hàng đợi, bỏ qua: " "Link already in the queue, skipping: ")$url"
+    return 1
   fi
+  printf "%s\n" "$url" >> "$QUEUE_FILE"
+  log_ok "$(_ "Đã thêm vào hàng đợi: " "Added to the queue: ")$url"
+  return 0
+}
+
+queue_show() {
+  echo ""
+  local n
+  n="$(queue_count)"
+  echo "$(_ "Hàng đợi tải về: " "Download queue: ")$n$(_ " link đang chờ" " link(s) waiting")"
+  if [ "$n" -gt 0 ]; then
+    local i=0 u
+    while IFS= read -r u; do
+      [ -z "$u" ] && continue
+      i=$((i + 1))
+      printf "%2d. %s\n" "$i" "$u"
+    done < "$QUEUE_FILE"
+  else
+    log_info "$(_ "Hàng đợi đang trống. Thêm link ở mục 2 > Thêm link." "The queue is empty. Add links in item 2 > Add links.")"
+  fi
+}
+
+queue_add_interactive() {
+  echo ""
+  log_info "$(_ "Dán từng link rồi Enter, mỗi link 1 dòng. Để trống (hoặc gõ q) rồi Enter để dừng." "Paste one link per line, then Enter. Leave empty (or type q) and Enter to stop.")"
+  local added=0 url
+  while true; do
+    read -r -p "$(_ "Link (trống = xong): " "Link (empty = done): ")" url
+    case "$url" in
+      ""|q|Q) break ;;
+    esac
+    if queue_add_url "$url"; then added=$((added + 1)); fi
+  done
+  log_ok "$(_ "Đã thêm " "Added ")$added$(_ " link. Tổng hàng đợi: " " link(s). Queue total: ")$(queue_count)"
+}
+
+queue_remove_interactive() {
+  queue_show
+  [ "$(queue_count)" -eq 0 ] && return 0
+  echo ""
+  read -r -p "$(_ "Nhập số thứ tự link muốn xóa (0 = hủy): " "Enter the number of the link to remove (0 = cancel): ")" n
+  case "$n" in
+    ''|*[!0-9]*|0) log_info "$(_ "Đã hủy." "Cancelled.")"; return 0 ;;
+  esac
+  if [ "$n" -lt 1 ] || [ "$n" -gt "$(queue_count)" ]; then
+    log_err "$(_ "Số ngoài danh sách." "Number out of range.")"
+    return 0
+  fi
+  local tmp removed
+  tmp="$(mktemp)"
+  removed="$(sed -n "${n}p" "$QUEUE_FILE")"
+  awk -v n="$n" 'NR != n' "$QUEUE_FILE" > "$tmp" && mv "$tmp" "$QUEUE_FILE"
+  log_ok "$(_ "Đã xóa khỏi hàng đợi: " "Removed from the queue: ")$removed"
+}
+
+queue_clear() {
+  mkdir -p "$CONFIG_DIR" 2>/dev/null
+  : > "$QUEUE_FILE"
+  log_ok "$(_ "Đã xóa toàn bộ hàng đợi." "Queue cleared.")"
+}
+
+queue_clear_interactive() {
+  [ "$(queue_count)" -eq 0 ] && { log_info "$(_ "Hàng đợi đang trống." "The queue is already empty.")"; return 0; }
+  read -r -p "$(_ "Xóa toàn bộ hàng đợi? [y/N]: " "Clear the whole queue? [y/N]: ")" ans
+  case "$ans" in
+    y|Y) queue_clear ;;
+    *) log_info "$(_ "Đã hủy." "Cancelled.")" ;;
+  esac
+}
+
+queue_process() {
+  local n
+  n="$(queue_count)"
+  if [ "$n" -eq 0 ]; then
+    log_info "$(_ "Hàng đợi đang trống, chưa có gì để tải." "The queue is empty, nothing to download.")"
+    return 0
+  fi
+  if ! check_deps; then
+    log_err "$(_ "Thiếu yt-dlp hoặc ffmpeg. Chạy: mp3 rồi chọn mục 8 để cài." "Missing yt-dlp or ffmpeg. Run: mp3, then choose item 8 to install.")"
+    return 1
+  fi
+  echo ""
+  log_info "$(_ "Bắt đầu tải hàng đợi: " "Starting the queue: ")$n$(_ " link, tải lần lượt từng link..." " link(s), downloading one by one...")"
+  local snapshot failed_tmp ok=0 fail=0 idx=0 url
+  snapshot="$(mktemp)"
+  failed_tmp="$(mktemp)"
+  cp "$QUEUE_FILE" "$snapshot"
+  while IFS= read -r url; do
+    [ -z "$url" ] && continue
+    idx=$((idx + 1))
+    echo ""
+    log_info "[$idx/$n] $url"
+    if download_link "$url"; then
+      ok=$((ok + 1))
+    else
+      fail=$((fail + 1))
+      printf "%s\n" "$url" >> "$failed_tmp"
+      log_warn "$(_ "Link này lỗi, giữ lại trong hàng đợi để thử lại sau." "This link failed, keeping it in the queue to retry later.")"
+    fi
+  done < "$snapshot"
+  rm -f "$snapshot"
+  # Hàng đợi sau khi tải chỉ còn các link lỗi (để thử lại), link xong đã xóa
+  # After processing, the queue keeps only the failed links (for a retry)
+  mv "$failed_tmp" "$QUEUE_FILE"
+  echo ""
+  log_ok "$(_ "Tải hàng đợi xong: thành công " "Queue done: succeeded ")$ok$(_ ", thất bại " ", failed ")$fail$(_ ". File lưu ở: " ". Files saved in: ")$MUSIC_DIR"
+  if [ "$fail" -gt 0 ]; then
+    log_warn "$(_ "Còn " "Still ")$fail$(_ " link lỗi đang giữ trong hàng đợi — mở mục 2 để tải lại." " failed link(s) kept in the queue — open item 2 to retry.")"
+  fi
+  [ "$fail" -eq 0 ]
+}
+
+menu_queue() {
+  echo ""
+  echo "$(_ "Hàng đợi tải về" "Download queue") ($(queue_count) $(_ "link đang chờ" "link(s) waiting"))"
+  echo "1. $(_ "Xem hàng đợi" "View the queue")"
+  echo "2. $(_ "Thêm link vào hàng đợi (dán nhiều link, mỗi link 1 dòng)" "Add links to the queue (paste many links, one per line)")"
+  echo "3. $(_ "Tải tất cả trong hàng đợi" "Download everything in the queue")"
+  echo "4. $(_ "Xóa 1 link khỏi hàng đợi" "Remove 1 link from the queue")"
+  echo "5. $(_ "Xóa toàn bộ hàng đợi" "Clear the whole queue")"
+  echo "0. $(_ "Quay lại" "Back")"
+  read -r -p "$(_ "Chọn [0-5]: " "Choose [0-5]: ")" c
+  case "$c" in
+    1) queue_show ;;
+    2) queue_add_interactive ;;
+    3) queue_process ;;
+    4) queue_remove_interactive ;;
+    5) queue_clear_interactive ;;
+    0) return 0 ;;
+    *) log_err "$(_ "Lựa chọn không hợp lệ." "Invalid choice.")" ;;
+  esac
 }
 
 menu_search_youtube() {
@@ -693,7 +845,7 @@ EOF
       echo "... $(_ "và " "and ")$((count - 50)) $(_ "file khác" "more files")"
     fi
   else
-    log_info "$(_ "Chưa có file MP3 nào. Tải nhạc ở mục 1, 2 hoặc 3." "No MP3 files yet. Download music in item 1, 2 or 3.")"
+    log_info "$(_ "Chưa có file MP3 nào. Tải nhạc ở mục 1, hàng đợi ở mục 2, hoặc tìm kiếm ở mục 3." "No MP3 files yet. Download music in item 1, the queue in item 2, or search in item 3.")"
   fi
 }
 
@@ -813,8 +965,8 @@ show_menu() {
   echo "$(_ "Nhạc lưu ở: " "Music saved in: ")$MUSIC_DIR"
   echo "$(_ "Chất lượng: " "Quality: ")$(get_quality)"
   echo ""
-  echo "1. $(_ "Tải nhạc theo link (SoundCloud / YouTube)" "Download music by link (SoundCloud / YouTube)")"
-  echo "2. $(_ "Tải nhạc từ YouTube theo link video / Shorts" "Download music from YouTube by video / Shorts link")"
+  echo "1. $(_ "Tải nhạc theo link (YouTube / SoundCloud — video, Shorts, playlist)" "Download music by link (YouTube / SoundCloud — video, Shorts, playlist)")"
+  echo "2. $(_ "Hàng đợi tải về" "Download queue") ($(queue_count) $(_ "link đang chờ" "link(s) waiting"))"
   echo "3. $(_ "Tìm kiếm nhạc trên YouTube và tải" "Search music on YouTube and download")"
   echo "4. $(_ "Tải playlist YouTube / album theo link" "Download a YouTube playlist / album by link")"
   echo "5. $(_ "Chọn chất lượng MP3 mặc định" "Choose default MP3 quality")"
@@ -844,6 +996,10 @@ print_help() {
   echo "  mp3 --update         Cập nhật lên bản mới nhất / Update to the latest version"
   echo "  mp3 --clear-cache    Xóa cache phiên bản rồi kiểm tra lại / Clear version cache and check again"
   echo "  mp3 <link>           Tải ngay 1 link (YouTube / SoundCloud) / Download 1 link now"
+  echo "  mp3 --queue          Xem hàng đợi tải về / Show the download queue"
+  echo "  mp3 --queue-add <link>  Thêm 1 link vào hàng đợi / Add 1 link to the queue"
+  echo "  mp3 --queue-download Tải tất cả trong hàng đợi / Download everything in the queue"
+  echo "  mp3 --queue-clear    Xóa toàn bộ hàng đợi / Clear the whole queue"
   echo ""
   echo "Nhạc lưu ở / Music saved in: $MUSIC_DIR"
   echo "Repo: https://github.com/$REPO"
@@ -869,6 +1025,13 @@ main() {
       remote_ver="$(get_remote_version)" || { log_err "$(_ "Không kiểm tra được cập nhật (không có mạng hoặc GitHub chưa phản hồi). Thử lại sau." "Could not check for updates (no network or GitHub did not respond). Try again later.")"; exit 1; }
       if version_is_newer "$APP_VERSION" "$remote_ver"; then do_update "$remote_ver"; exit $?; else log_ok "$(_ "Bạn đang dùng bản mới nhất: " "You are using the latest version: ")$APP_VERSION"; exit 0; fi
       ;;
+    --queue) queue_show; exit 0 ;;
+    --queue-add)
+      if [ -z "${2:-}" ]; then log_err "mp3 --queue-add <link>"; exit 1; fi
+      queue_add_url "$2"; exit $?
+      ;;
+    --queue-download|--queue-run) queue_process; exit $? ;;
+    --queue-clear) queue_clear; exit 0 ;;
     --lang)
       case "${2:-}" in
         vi|en) LANG="$2"; save_config; log_ok "$(_ "Đã đặt ngôn ngữ: Tiếng Việt" "Language set: English")"; exit 0 ;;
@@ -905,7 +1068,7 @@ main() {
     read -r -p "$(_ "Chọn [1-11, e]: " "Choose [1-11, e]: ")" choice
     case "$choice" in
       1) menu_download_link; pause ;;
-      2) menu_download_youtube; pause ;;
+      2) menu_queue; pause ;;
       3) menu_search_youtube; pause ;;
       4) menu_download_playlist; pause ;;
       5) menu_quality; pause ;;
