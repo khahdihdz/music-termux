@@ -5,6 +5,8 @@
 # Chạy bằng lệnh ngắn: mp3 (sau khi cài bằng install.sh)
 # Run with the short command: mp3 (after installing with install.sh)
 # Không root. Chỉ cần yt-dlp + ffmpeg + python3. / No root. Only yt-dlp + ffmpeg + python3.
+# Giấy phép / License: MIT — Copyright (c) 2026 khahdihdz, xem file LICENSE trong repo / see the LICENSE file in the repo.
+# SPDX-License-Identifier: MIT
 set -o pipefail
 
 APP_NAME="mp3"

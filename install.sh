@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # install.sh - Cài lệnh ngắn `mp3` cho Termux, dùng được ở bất kỳ đâu
+# Giấy phép / License: MIT — Copyright (c) 2026 khahdihdz, xem file LICENSE trong repo / see the LICENSE file in the repo.
+# SPDX-License-Identifier: MIT
 # Install the short `mp3` command for Termux, usable from anywhere
 # Cách dùng / Usage:
 #   curl -fsSL https://raw.githubusercontent.com/khahdihdz/music-termux/main/install.sh | bash

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # uninstall.sh - Gỡ lệnh ngắn `mp3` (lệnh go-mp3)
+# Giấy phép / License: MIT — Copyright (c) 2026 khahdihdz, xem file LICENSE trong repo / see the LICENSE file in the repo.
+# SPDX-License-Identifier: MIT
 # Uninstall the short `mp3` command (the go-mp3 command)
 # Cách dùng / Usage:
 #   go-mp3

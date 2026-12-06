@@ -1,5 +1,9 @@
 # mp3 — Tải nhạc MP3 trên Termux / Download MP3 on Termux
 
+[![Version](https://img.shields.io/badge/version-1.3.0-green)](VERSION)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-blue)](#)
+
 ![MP3 Termux thumbnail](thumbnail.jpg)
 
 > **Landing page:** https://khahdihdz.github.io/music-termux/
@@ -75,6 +79,7 @@ mp3 --lang vi        # Đặt ngôn ngữ Tiếng Việt
 mp3 --lang en        # Đặt ngôn ngữ English
 mp3 --check-update   # Kiểm tra phiên bản mới
 mp3 --update         # Cập nhật lên bản mới nhất
+mp3 --clear-cache    # Xóa cache phiên bản rồi kiểm tra lại
 mp3 <link>           # Tải ngay 1 link, không mở menu
 mp3 --queue          # Xem hàng đợi tải về
 mp3 --queue-add <link> # Thêm 1 link vào hàng đợi
@@ -97,7 +102,7 @@ mp3 --queue-clear    # Xóa toàn bộ hàng đợi
 ### Auto-check & update / Tự động kiểm tra & cập nhật (EN)
 
 - After a successful update, the script reopens with the new version (it does not return to the old menu). The old process keeps the old version number in memory, so returning to the old menu would still show the old number even though the file on disk is new — fixed in v1.2.2.
-- If the menu still shows the old number after updating, check the file on disk (not the running menu): `grep APP_VERSION $(which mp3)` and `mp3 --version` in a fresh Termux session. If the file on disk is already new, just exit `mp3` completely and reopen it. If the file on disk is still old, GitHub raw is serving a cached old copy — run the install command again in a few minutes, install.sh verifies the downloaded version and retries.
+- If the menu still shows the old number after updating, check the file on disk (not the running menu): `grep APP_VERSION $(which mp3)` and `mp3 --version` in a fresh Termux session. If the file on disk is already new, just exit `mp3` completely and reopen it. If the file on disk is still old, GitHub raw is serving a cached old copy — run `mp3 --clear-cache`, then `mp3 --update`.
 - Kiểm tra tay bất cứ lúc nào: mục **10. Kiểm tra & cập nhật phiên bản mới** trong menu, hoặc chạy `mp3 --check-update` / `mp3 --update`.
 - Cập nhật chạy lại `install.sh` mới nhất: tải lại `music_menu.sh`, `mp3`, `go-mp3`, cập nhật yt-dlp, giữ nguyên nhạc đã tải và ngôn ngữ / chất lượng đã chọn.
 - Phiên bản mới nhất luôn ở file `VERSION` trong repo.
@@ -193,6 +198,7 @@ mp3 --lang vi        # Set Vietnamese
 mp3 --lang en        # Set English
 mp3 --check-update   # Check for updates
 mp3 --update         # Update to the latest version
+mp3 --clear-cache    # Clear the version cache and check again
 mp3 <link>           # Download 1 link now, without opening the menu
 mp3 --queue          # Show the download queue
 mp3 --queue-add <link> # Add 1 link to the queue
@@ -247,6 +253,7 @@ e. Exit (type e, no number needed)
 - `VERSION` — phiên bản mới nhất, dùng để kiểm tra cập nhật / latest version, used to check for updates
 - `index.html` — landing page chuyên nghiệp, song ngữ VI / EN / professional bilingual landing page (VI / EN)
 - `README.md` — file này / this file
+- `LICENSE` — giấy phép MIT, Copyright (c) 2026 khahdihdz / MIT license, Copyright (c) 2026 khahdihdz
 
 ## Landing page / Trang giới thiệu
 
@@ -276,11 +283,12 @@ No git, no token, no `gh` command.
 ## Test nhanh / Quick test
 
 1. `mp3` → lần đầu chọn `2` (English) rồi chọn `9` đổi lại `1` (Tiếng Việt) → kiểm tra menu đổi ngôn ngữ ngay.
-2. `mp3` → chọn 2, dán 1 link video YouTube → kiểm tra có file MP3 trong `~/storage/music`, không còn file video.
-3. `mp3` → chọn 3, nhập tên bài + ca sĩ → chọn 1 số → kiểm tra file MP3.
-4. `mp3` → chọn 1, dán 1 link Zing MP3 hoặc NhacCuaTui → kiểm tra báo "không còn được hỗ trợ" và hỏi có tìm trên YouTube ở mục 3 không.
-5. `go-mp3` → gõ `y` → kiểm tra `which mp3` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
-6. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.
+2. `mp3` → chọn 1, dán 1 link video YouTube (hoặc Shorts) → kiểm tra có file MP3 trong `~/storage/music`, không còn file video.
+3. `mp3` → chọn 2 (hàng đợi), thêm 2 link → thoát hẳn `mp3` rồi mở lại → kiểm tra hàng đợi vẫn còn 2 link → chọn "Tải tất cả trong hàng đợi" → kiểm tra 2 file MP3 đã tải và hàng đợi trống (link lỗi nếu có sẽ còn lại trong hàng đợi).
+4. `mp3` → chọn 3, nhập tên bài + ca sĩ → chọn 1 số → kiểm tra file MP3.
+5. `mp3` → chọn 1, dán 1 link Zing MP3 hoặc NhacCuaTui → kiểm tra báo "không còn được hỗ trợ" và hỏi có tìm trên YouTube ở mục 3 không.
+6. `go-mp3` → gõ `y` → kiểm tra `which mp3` không còn, nhạc trong `~/storage/music` vẫn còn. Cài lại bằng lệnh 1 dòng.
+7. Mở https://khahdihdz.github.io/music-termux/ → bấm English / Tiếng Việt → kiểm tra trang đổi ngôn ngữ, nút sao chép lệnh cài hoạt động.
 
 ## Changelog / Nhật ký thay đổi
 
@@ -291,4 +299,17 @@ No git, no token, no `gh` command.
 
 ## Giấy phép / License
 
-MIT License — xem file [LICENSE](LICENSE). / See the [LICENSE](LICENSE) file.
+**MIT License** — Copyright (c) 2026 khahdihdz. Toàn văn giấy phép nằm ở file [LICENSE](LICENSE) trong repo này.
+
+Tóm tắt (chỉ để tham khảo nhanh, không thay thế toàn văn trong file `LICENSE`):
+
+- **Được phép:** sử dụng, sao chép, sửa đổi, hợp nhất, xuất bản, phân phối, cấp phép lại và bán các bản sao của phần mềm, kể cả cho mục đích thương mại.
+- **Điều kiện duy nhất:** giữ nguyên thông báo bản quyền và nội dung giấy phép MIT trong mọi bản sao hoặc phần đáng kể của phần mềm.
+- **Không bảo hành:** phần mềm được cung cấp "nguyên trạng" (AS IS), không kèm bất kỳ bảo hành nào; tác giả không chịu trách nhiệm cho bất kỳ khiếu nại hay thiệt hại nào phát sinh từ việc sử dụng phần mềm.
+
+Phạm vi áp dụng:
+
+- Giấy phép MIT chỉ áp dụng cho **mã nguồn và tài liệu của repo này**. Các công cụ bên thứ ba mà script gọi tới giữ giấy phép riêng của chúng: **yt-dlp** (Unlicense) và **ffmpeg** (LGPL/GPL tùy bản dựng) — giấy phép MIT của repo này không áp dụng cho chúng.
+- **Nhạc tải về** thuộc quyền của nghệ sĩ và nền tảng phát hành. Hãy chỉ tải để nghe cá nhân, tôn trọng bản quyền của nghệ sĩ và điều khoản của nền tảng.
+
+_English summary: This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for the full text. Copyright (c) 2026 khahdihdz. You may use, copy, modify, merge, publish, distribute, sublicense and/or sell copies of the software, provided the copyright notice and this permission notice are included in all copies or substantial portions of the software. The software is provided "AS IS", without warranty of any kind. The MIT License covers only this repository's code and documentation: third-party tools it invokes (yt-dlp — Unlicense; ffmpeg — LGPL/GPL depending on the build) keep their own licenses, and downloaded music remains the property of its artists and platforms — download for personal listening only and respect their rights and terms._
